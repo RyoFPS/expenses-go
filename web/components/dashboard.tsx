@@ -15,6 +15,7 @@ import {
 } from "@/components/charts/lazy"
 import { EmptyState, ErrorNote, ListSkeleton } from "@/components/common"
 import { Money } from "@/components/money"
+import { SavingGoalContribution } from "@/components/SavingGoalContribution"
 import { useQuickAdd } from "@/components/quick-add"
 import { TransactionRow } from "@/components/transaction-row"
 import { Button } from "@/components/ui/button"
@@ -297,6 +298,12 @@ export function Dashboard({ initial }: { initial?: DashboardInitial }) {
                   <div><p className="text-muted-foreground">Saldo</p><Money value={goal.balance} className="font-medium" /></div>
                   <div><p className="text-muted-foreground">Target</p><Money value={goal.target_amount} className="font-medium" /></div>
                   <div><p className="text-muted-foreground">Sisa</p><Money value={goal.remaining} type={goal.remaining < 0 ? "income" : "neutral"} className="font-medium" /></div>
+                </div>
+                <div className="mt-2">
+                  <SavingGoalContribution
+                    amount={goal.monthly_contribution}
+                    overdue={goal.target_date !== null && goal.monthly_contribution === null}
+                  />
                 </div>
               </li>
               ))}

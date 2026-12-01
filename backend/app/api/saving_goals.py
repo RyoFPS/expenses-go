@@ -1,10 +1,12 @@
 import uuid
+from datetime import date
 
 from fastapi import APIRouter, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import SessionDep, conflict, get_or_404
+from app.core.timeutil import today_jakarta
 from app.models import Account, SavingGoal
 from app.schemas.saving_goal import SavingGoalOut, SavingGoalSave
 from app.services.balance import calculated_balances
@@ -12,7 +14,17 @@ from app.services.balance import calculated_balances
 router = APIRouter(prefix="/saving-goals", tags=["saving goals"])
 
 
+def monthly_contribution(remaining: int, target_date: date | None, today: date) -> int | None:
+    if remaining <= 0:
+        return 0
+    if target_date is None or target_date < today:
+        return None
+    months = (target_date.year - today.year) * 12 + target_date.month - today.month + 1
+    return (remaining + months - 1) // months
+
+
 def _out(goal: SavingGoal, account: Account, balance: int) -> dict:
+    remaining = goal.target_amount - balance
     return {
         "id": goal.id,
         "account_id": goal.account_id,
@@ -21,8 +33,9 @@ def _out(goal: SavingGoal, account: Account, balance: int) -> dict:
         "target_amount": goal.target_amount,
         "target_date": goal.target_date,
         "balance": balance,
-        "remaining": goal.target_amount - balance,
+        "remaining": remaining,
         "progress_percent": max(0, min(100, balance / goal.target_amount * 100)),
+        "monthly_contribution": monthly_contribution(remaining, goal.target_date, today_jakarta()),
     }
 
 

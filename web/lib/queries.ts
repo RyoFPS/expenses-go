@@ -128,7 +128,7 @@ export function useDecideRecurringBill() {
 export function useSaveSavingGoal() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ accountId, name, target_amount, target_date }: Omit<SavingGoal, "id" | "account_id" | "account_name" | "balance" | "remaining" | "progress_percent"> & { accountId: string }) =>
+    mutationFn: ({ accountId, name, target_amount, target_date }: Omit<SavingGoal, "id" | "account_id" | "account_name" | "balance" | "remaining" | "progress_percent" | "monthly_contribution"> & { accountId: string }) =>
       api<SavingGoal>(`/saving-goals/${accountId}`, {
         method: "PUT",
         body: { name, target_amount, target_date },

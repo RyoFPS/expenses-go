@@ -28,6 +28,7 @@ export interface SavingGoal {
   balance: number
   remaining: number
   progress_percent: number
+  monthly_contribution: number | null
 }
 
 export interface RecurringBill {

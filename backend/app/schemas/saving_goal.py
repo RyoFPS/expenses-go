@@ -25,3 +25,4 @@ class SavingGoalOut(ORMModel):
     balance: int
     remaining: int
     progress_percent: float
+    monthly_contribution: int | None

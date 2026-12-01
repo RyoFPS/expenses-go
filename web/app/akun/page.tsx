@@ -10,6 +10,7 @@ import { z } from "zod"
 
 import { EmptyState, ErrorNote, ListSkeleton, PageHeader } from "@/components/common"
 import { Money } from "@/components/money"
+import { SavingGoalContribution } from "@/components/SavingGoalContribution"
 import { OptionSelect } from "@/components/option-select"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -117,6 +118,13 @@ function AccountCard({ account, goal, goalsReady, onEdit, onEditGoal }: { accoun
         >
           {goal ? "Ubah target tabungan" : "Atur target tabungan"}
         </Button>
+
+        {goal && (
+          <SavingGoalContribution
+            amount={goal.monthly_contribution}
+            overdue={goal.target_date !== null && goal.monthly_contribution === null}
+          />
+        )}
 
         {snap && diff === 0 && (
           <p className="text-xs text-muted-foreground">
