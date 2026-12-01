@@ -92,9 +92,9 @@ export function HoloCard({ name, motion = true, maxTilt = 14, foil = 1, classNam
 
     const drag = dragRef.current
     if (drag) {
-      if (reducedMotion) return
       const delta = event.clientX - drag.startX
       drag.moved = Math.max(drag.moved, Math.abs(delta))
+      if (reducedMotion) return
       card.style.setProperty("--ry", `${drag.startRotation + delta * 0.6}deg`)
       return
     }

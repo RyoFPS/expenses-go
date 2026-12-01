@@ -228,6 +228,17 @@ test("akun: HoloCard aman, aksesibel, dan terlihat pada kedua tema", async ({ pa
 
   const flip = bankCard.getByRole("button", { name: "Balik kartu" })
   await expect(flip).toHaveAttribute("aria-pressed", "false")
+  const stageBounds = await bankCard.locator(".hc-stage").boundingBox()
+  expect(stageBounds).not.toBeNull()
+  const startX = stageBounds!.x + stageBounds!.width / 2
+  const startY = stageBounds!.y + stageBounds!.height / 2
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await page.mouse.move(startX + 12, startY)
+  await page.mouse.up()
+  await expect(flip).toHaveAttribute("aria-pressed", "false")
+  await expect(bankCard.locator('[data-hc-face="front"]')).toHaveAttribute("aria-hidden", "false")
+
   await flip.focus()
   await page.keyboard.press("Enter")
   await expect(flip).toHaveAttribute("aria-pressed", "true")
