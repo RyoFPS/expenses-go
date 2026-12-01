@@ -215,6 +215,131 @@ test("akun: saldo tidak cocok -> buat transaksi penyesuaian", async ({ page }, i
   await api.patch(`/accounts/${acc.id}`, { is_active: false }) // jangan ganggu test lain
 })
 
+test("akun: HoloCard aman, aksesibel, dan terlihat pada kedua tema", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/akun")
+
+  const bankCard = page.getByRole("group", { name: "Kartu bank BCA" })
+  await expect(bankCard).toBeVisible()
+  await expect(bankCard).not.toContainText(/4716|09\/29|CVV|Expires/i)
+  await expect(bankCard.locator(".hc-card")).toHaveCSS("transition-duration", "0s")
+  await expect(bankCard.locator(".hc-stage")).toHaveCSS("touch-action", "pan-y")
+  await expect(bankCard.locator('[data-hc-face="front"]')).toHaveAttribute("aria-hidden", "false")
+
+  const flip = bankCard.getByRole("button", { name: "Balik kartu" })
+  await expect(flip).toHaveAttribute("aria-pressed", "false")
+  await flip.focus()
+  await page.keyboard.press("Enter")
+  await expect(flip).toHaveAttribute("aria-pressed", "true")
+  await expect(bankCard.locator('[data-hc-face="front"]')).toHaveAttribute("aria-hidden", "true")
+  await expect(bankCard.locator('[data-hc-face="back"]')).toHaveAttribute("aria-hidden", "false")
+  await expect(bankCard.getByText("Informasi kartu tidak disimpan di Dompet")).toBeVisible()
+
+  for (const name of ["GoPay", "Tunai"]) {
+    const account = page.locator("main").getByRole("listitem").filter({ hasText: name })
+    await expect(account).toBeVisible()
+    await expect(account.getByRole("group", { name: /^Kartu bank/ })).toHaveCount(0)
+  }
+
+  await page.getByRole("button", { name: /Mode (gelap|terang)/ }).filter({ visible: true }).click()
+  await expect(bankCard).toBeVisible()
+  await expectNoHorizontalScroll(page)
+})
+
+test("akun: HoloCard nama bank panjang tidak membuat overflow di mobile", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile-375", "uji lebar nama pada viewport mobile")
+  const name = `Bank ${"Tabungan".repeat(10)}`
+  const account = await api.post<{ id: string }>("/accounts", { name, type: "bank", opening_balance: 0 })
+
+  try {
+    await page.goto("/akun")
+    await expect(page.getByRole("group", { name: `Kartu bank ${name}` })).toBeVisible()
+    await expectNoHorizontalScroll(page)
+  } finally {
+    await api.patch(`/accounts/${account.id}`, { is_active: false })
+  }
+})
+
+test("akun: HoloCard menghormati reduced motion dan membersihkan listener", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile-375", "sensor gerak hanya tersedia di viewport sentuh")
+  await page.addInitScript(() => {
+    const counts = { permissionRequests: 0, added: 0, removed: 0 }
+    Object.defineProperty(window, "__holoMotionCounts", { value: counts })
+
+    const add = window.addEventListener.bind(window)
+    Object.defineProperty(window, "addEventListener", {
+      configurable: true,
+      value: (type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+        if (type === "deviceorientation") counts.added++
+        add(type, listener, options)
+      },
+    })
+
+    const remove = window.removeEventListener.bind(window)
+    Object.defineProperty(window, "removeEventListener", {
+      configurable: true,
+      value: (type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions) => {
+        if (type === "deviceorientation") counts.removed++
+        remove(type, listener, options)
+      },
+    })
+
+    class MockDeviceOrientationEvent extends Event {}
+    Object.defineProperty(MockDeviceOrientationEvent, "requestPermission", {
+      value: async () => {
+        counts.permissionRequests++
+        return "granted"
+      },
+    })
+    Object.defineProperty(window, "DeviceOrientationEvent", { configurable: true, value: MockDeviceOrientationEvent })
+  })
+
+  await page.goto("/akun")
+  const bankCard = page.getByRole("group", { name: "Kartu bank BCA" })
+  const motion = bankCard.getByRole("button", { name: "Aktifkan gerak perangkat" })
+  await expect(motion).toBeVisible()
+  const counts = () =>
+    page.evaluate(() => (window as unknown as Window & { __holoMotionCounts: { permissionRequests: number; added: number; removed: number } }).__holoMotionCounts)
+  expect(await counts()).toEqual({ permissionRequests: 0, added: 0, removed: 0 })
+
+  await motion.scrollIntoViewIfNeeded()
+  const motionBounds = await motion.boundingBox()
+  expect(motionBounds).not.toBeNull()
+  await page.touchscreen.tap(motionBounds!.x + motionBounds!.width / 2, motionBounds!.y + motionBounds!.height / 2)
+  await expect.poll(async () => (await counts()).added).toBe(1)
+  expect((await counts()).permissionRequests).toBe(1)
+
+  const card = bankCard.locator(".hc-card")
+  const dispatchOrientation = (gamma: number) =>
+    page.evaluate((gamma) => {
+      const event = new Event("deviceorientation")
+      Object.defineProperties(event, { beta: { value: 0 }, gamma: { value: gamma } })
+      window.dispatchEvent(event)
+    }, gamma)
+  await dispatchOrientation(45)
+  await expect(card).toHaveCSS("--ty", "14deg")
+
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await expect.poll(async () => (await counts()).removed).toBe(1)
+  await expect(card).toHaveCSS("--ty", "0deg")
+  await dispatchOrientation(45)
+  await expect(card).toHaveCSS("--ty", "0deg")
+
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await expect(motion).toBeVisible()
+  const enabledBounds = await motion.boundingBox()
+  expect(enabledBounds).not.toBeNull()
+  await page.touchscreen.tap(enabledBounds!.x + enabledBounds!.width / 2, enabledBounds!.y + enabledBounds!.height / 2)
+  await expect.poll(async () => (await counts()).added).toBe(2)
+  expect((await counts()).permissionRequests).toBe(2)
+
+  const home = page.getByRole("link", { name: "Beranda", exact: true }).filter({ visible: true })
+  await home.focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/\/$/)
+  await expect.poll(async () => (await counts()).removed).toBe(2)
+})
+
 test("akun: tambah akun lewat dialog", async ({ page }, info) => {
   const name = `Dompet ${info.project.name}`
   await page.goto("/akun")

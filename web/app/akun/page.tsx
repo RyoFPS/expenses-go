@@ -12,6 +12,7 @@ import { EmptyState, ErrorNote, ListSkeleton, PageHeader } from "@/components/co
 import { Money } from "@/components/money"
 import { SavingGoalContribution } from "@/components/SavingGoalContribution"
 import { OptionSelect } from "@/components/option-select"
+import { HoloCard } from "@/components/ui/holo-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -103,6 +104,8 @@ function AccountCard({ account, goal, goalsReady, onEdit, onEditGoal }: { accoun
             <PencilSimpleIcon />
           </Button>
         </div>
+
+        {account.type === "bank" && <HoloCard name={account.name} className="self-center" />}
 
         <Link href={`/transaksi?akun=${account.id}`} className="self-start">
           <Money value={account.balance} className="text-2xl font-semibold" />
