@@ -22,13 +22,21 @@ import { cn } from "@/lib/utils"
 
 const LAST_ACCOUNT_KEY = "quickadd.accountId"
 
+const TYPES = { expense: "Pengeluaran", income: "Pemasukan", transfer: "Transfer" } as const
+const TYPE_COLOR = { expense: "text-expense", income: "text-income", transfer: "text-transfer" } as const
+
 const schema = z.object({
-  type: z.enum(["expense", "income"]),
+  type: z.enum(["expense", "income", "transfer"]),
   amount: z.string().refine((v) => parseRupiahInput(v) !== null, "Isi nominal lebih dari 0"),
   accountId: z.string().min(1, "Pilih akun"),
+  toAccountId: z.string(),
   categoryId: z.string(),
   note: z.string().max(1000),
   occurredAt: z.string().refine((v) => !v || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v), "Isi jam"), // "" = sekarang
+}).superRefine((v, ctx) => {
+  if (v.type !== "transfer") return
+  if (!v.toAccountId) ctx.addIssue({ code: "custom", path: ["toAccountId"], message: "Pilih akun tujuan" })
+  else if (v.toAccountId === v.accountId) ctx.addIssue({ code: "custom", path: ["toAccountId"], message: "Akun tujuan harus berbeda" })
 })
 type FormValues = z.infer<typeof schema>
 
@@ -49,7 +57,7 @@ export default function QuickAddForm({ onDone }: { onDone: () => void }) {
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { type: "expense", amount: "", accountId: "", categoryId: "", note: "", occurredAt: "" },
+    defaultValues: { type: "expense", amount: "", accountId: "", toAccountId: "", categoryId: "", note: "", occurredAt: "" },
   })
   const type = useWatch({ control: form.control, name: "type" })
   const amountPreview = parseRupiahInput(useWatch({ control: form.control, name: "amount" }))
@@ -74,6 +82,7 @@ export default function QuickAddForm({ onDone }: { onDone: () => void }) {
       account_id: v.accountId,
       type: v.type,
       amount: parseRupiahInput(v.amount)!,
+      to_account_id: v.type === "transfer" ? v.toAccountId : null,
       category_id: v.categoryId || null,
       note: v.note.trim() || null,
       occurred_at: v.occurredAt ? fromJakartaLocalInput(v.occurredAt) : undefined,
@@ -83,7 +92,7 @@ export default function QuickAddForm({ onDone }: { onDone: () => void }) {
     } catch {
       /* abaikan: penyimpanan lokal tidak tersedia */
     }
-    toast.success(`${v.type === "expense" ? "Pengeluaran" : "Pemasukan"} ${formatRupiah(parseRupiahInput(v.amount)!)} tersimpan`)
+    toast.success(`${TYPES[v.type]} ${formatRupiah(parseRupiahInput(v.amount)!)} tersimpan`)
     onDone()
   })
 
@@ -110,8 +119,8 @@ export default function QuickAddForm({ onDone }: { onDone: () => void }) {
         control={form.control}
         name="type"
         render={({ field }) => (
-          <div role="radiogroup" aria-label="Jenis transaksi" className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
-            {(["expense", "income"] as const).map((t) => (
+          <div role="radiogroup" aria-label="Jenis transaksi" className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1">
+            {(["expense", "income", "transfer"] as const).map((t) => (
               <button
                 key={t}
                 type="button"
@@ -124,11 +133,11 @@ export default function QuickAddForm({ onDone }: { onDone: () => void }) {
                 className={cn(
                   "rounded-xl py-2 text-sm font-medium transition-colors",
                   field.value === t
-                    ? cn("bg-background shadow-sm", t === "expense" ? "text-expense" : "text-income")
+                    ? cn("bg-background shadow-sm", TYPE_COLOR[t])
                     : "text-muted-foreground"
                 )}
               >
-                {t === "expense" ? "Pengeluaran" : "Pemasukan"}
+                {TYPES[t]}
               </button>
             ))}
           </div>
@@ -161,7 +170,7 @@ export default function QuickAddForm({ onDone }: { onDone: () => void }) {
                 aria-invalid={fieldState.invalid}
                 className={cn(
                   "money h-16 rounded-2xl pl-14 text-3xl font-semibold md:text-3xl",
-                  type === "expense" ? "text-expense" : "text-income"
+                  TYPE_COLOR[type]
                 )}
               />
             </div>
@@ -209,7 +218,7 @@ export default function QuickAddForm({ onDone }: { onDone: () => void }) {
           name="accountId"
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid || undefined}>
-              <FieldLabel htmlFor="qa-account">Akun</FieldLabel>
+              <FieldLabel htmlFor="qa-account">{type === "transfer" ? "Dari akun" : "Akun"}</FieldLabel>
               <OptionSelect
                 id="qa-account"
                 value={field.value}
@@ -221,6 +230,25 @@ export default function QuickAddForm({ onDone }: { onDone: () => void }) {
             </Field>
           )}
         />
+        {type === "transfer" && (
+          <Controller
+            control={form.control}
+            name="toAccountId"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid || undefined}>
+                <FieldLabel htmlFor="qa-to">Ke akun</FieldLabel>
+                <OptionSelect
+                  id="qa-to"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={activeAccounts.map((a) => ({ value: a.id, label: a.name }))}
+                  placeholder="Pilih akun tujuan"
+                />
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        )}
         <Field>
           <FieldLabel htmlFor="qa-note">Catatan</FieldLabel>
           <Input id="qa-note" placeholder="mis. Bakso" className="h-10" {...form.register("note")} />

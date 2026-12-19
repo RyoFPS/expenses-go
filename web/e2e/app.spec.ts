@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { api, sql } from "./backend"
+import { api, call, sql } from "./backend"
 
 type Tx = { id: string; amount: number; type: string; source: string; account_id: string; category_id: string | null; merchant: string | null }
 type Page_<T> = { items: T[]; total: number }
@@ -78,6 +78,30 @@ test("tambah cepat tunai selesai dalam 3 langkah", async ({ page }, info) => {
   expect(created[0].source).toBe("manual")
   const accounts = await api.get<{ id: string; type: string }[]>("/accounts")
   expect(accounts.find((a) => a.id === created[0].account_id)?.type).toBe("cash") // default akun tunai
+})
+
+test("tambah cepat: transfer setor tunai ke bank", async ({ page }, info) => {
+  const amount = info.project.name === "desktop" ? 56_789 : 67_891
+  await page.goto("/")
+  await quickAddButton(page).click()
+  await page.getByRole("radio", { name: "Transfer" }).click()
+  await page.getByLabel("Nominal").fill(String(amount))
+  await page.getByRole("button", { name: /^Simpan/ }).click()
+  await expect(page.getByRole("alert").filter({ hasText: "Pilih akun tujuan" })).toBeVisible()
+
+  await page.getByLabel("Ke akun").click()
+  await page.getByRole("option", { name: "BCA" }).click()
+  await page.getByRole("button", { name: /^Simpan/ }).click()
+  await expect(page.getByText(new RegExp(`Transfer Rp.${digits(amount)} tersimpan`))).toBeVisible()
+
+  const accounts = await api.get<{ id: string; name: string; type: string }[]>("/accounts")
+  const txs = await api.get<Page_<Tx & { to_account_id: string | null }>>("/transactions?type=transfer&page_size=100")
+  const created = txs.items.filter((t) => t.amount === amount)
+  expect(created).toHaveLength(1)
+  expect(created[0].source).toBe("manual")
+  expect(accounts.find((a) => a.id === created[0].account_id)?.type).toBe("cash") // default dari akun tunai
+  expect(created[0].to_account_id).toBe(accounts.find((a) => a.name === "BCA")?.id)
+  await call("DELETE", `/api/v1/transactions/${created[0].id}`) // test filter mengharapkan 1 transfer
 })
 
 test("tambah cepat: validasi nominal kosong", async ({ page }) => {
