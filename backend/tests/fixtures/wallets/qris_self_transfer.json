@@ -14,5 +14,11 @@
     "package_name": "com.gojek.gopay",
     "title": "Criiing! Kamu dapet GoPay Coins 💰",
     "text": "Cihuy, kamu dapet 11 GoPay Coins! Klik buat liat detailnya."
+  },
+  "dana_store": {
+    "package_name": "id.dana",
+    "title": "Pembayaran Masuk",
+    "text": "Rp50.000 diterima di Toko Contoh, Service.",
+    "provenance": "Raw notification 2026-12-18 (format baru setelah nama toko QRIS tampil); nama toko disamarkan."
   }
 }

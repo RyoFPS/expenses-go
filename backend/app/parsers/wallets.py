@@ -15,7 +15,8 @@ _GOPAY_SALDO_PAYMENT = re.compile(
     r"(?P<merchant>.+?)\s+pake\s+GoPay\s+Saldo\.",
     re.DOTALL,
 )
-_DANA_RECEIPT = re.compile(r"(?P<amount>Rp\s*[\d.,]+)\s+diterima\s+DANA\s+Bisnis\.")
+# "diterima DANA Bisnis." (lama) atau "diterima di <nama toko QRIS>." (sejak 2026-12)
+_DANA_RECEIPT = re.compile(r"(?P<amount>Rp\s*[\d.,]+)\s+diterima\s+(?:DANA\s+Bisnis|di\s+\S.*?)\.")
 _JAGO_PAYMENT = re.compile(
     r"You\s+have\s+paid\s+(?P<amount>Rp\s*[\d.,]+)\s+to\s+(?P<merchant>.+?)\.\s+"
     r"Need\s+help\?\s+Contact\s+Tanya\s+Jago\s+at\s+1500\s+746\.",
