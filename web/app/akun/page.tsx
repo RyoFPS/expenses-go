@@ -1,7 +1,7 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { PencilSimpleIcon, PlusIcon, WalletIcon, WarningIcon } from "@phosphor-icons/react"
+import { ContactlessPaymentIcon, PlusIcon, WalletIcon, WarningIcon } from "@phosphor-icons/react"
 import Link from "next/link"
 import * as React from "react"
 import { Controller, useForm } from "react-hook-form"
@@ -9,17 +9,16 @@ import { toast } from "@/lib/toast"
 import { z } from "zod"
 
 import { EmptyState, ErrorNote, ListSkeleton, PageHeader } from "@/components/common"
-import { Money } from "@/components/money"
 import { SavingGoalContribution } from "@/components/SavingGoalContribution"
 import { OptionSelect } from "@/components/option-select"
-import { HoloCard } from "@/components/ui/holo-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ACCOUNT_TYPE_LABEL, formatDateTime, formatRupiah, formatRupiahInput, parseRupiahInput } from "@/lib/format"
+import { cardGradient } from "@/lib/card-gradient"
+import { cn } from "@/lib/utils"
 import { useAccountBalance, useAccounts, useDeleteSavingGoal, useReconcile, useSaveAccount, useSaveSavingGoal, useSavingGoals } from "@/lib/queries"
 import type { Account, AccountType, SavingGoal } from "@/lib/types"
 
@@ -55,7 +54,7 @@ export default function AccountsPage() {
           action={<Button onClick={() => setEditing("new")}>Tambah akun</Button>}
         />
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {data.map((a) => (
             <li key={a.id}>
               <AccountCard
@@ -87,29 +86,47 @@ function AccountCard({ account, goal, goalsReady, onEdit, onEditGoal }: { accoun
   const snap = status.data?.last_snapshot
 
   return (
-    <Card className={account.is_active ? undefined : "opacity-70"}>
-      <CardContent className="flex flex-col gap-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 font-medium">
-              <span className="truncate">{account.name}</span>
-              {!account.is_active && <Badge variant="outline">Nonaktif</Badge>}
-            </p>
-            <p className="truncate text-xs text-muted-foreground">
-              {ACCOUNT_TYPE_LABEL[account.type]}
-              {account.package_name && ` · ${account.package_name}`}
-            </p>
-          </div>
-          <Button variant="ghost" size="icon-sm" aria-label={`Ubah ${account.name}`} onClick={onEdit}>
-            <PencilSimpleIcon />
-          </Button>
-        </div>
+    <div className="flex flex-col gap-3">
+      <button
+        type="button"
+        onClick={onEdit}
+        style={{ backgroundImage: cardGradient(account.id) }}
+        className={cn(
+          "relative flex aspect-[1.586] w-full flex-col justify-between overflow-hidden rounded-3xl p-5 text-left text-white shadow-lg transition-transform active:scale-[.99] focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none",
+          !account.is_active && "opacity-70"
+        )}
+      >
+        <span aria-hidden className="pointer-events-none absolute -right-16 -bottom-24 size-64 rounded-full bg-white/10" />
+        <span className="relative flex items-start justify-between gap-3">
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="flex min-w-0 items-center gap-2.5">
+              <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-white/20 text-sm font-bold">
+                {account.name.trim().slice(0, 1).toUpperCase()}
+              </span>
+              <span className="truncate text-lg font-semibold">
+                <span className="sr-only">Ubah akun </span>
+                {account.name}
+              </span>
+            </span>
+            <span className="flex items-center gap-2 text-sm text-white/80">
+              {ACCOUNT_TYPE_LABEL[account.type]} • IDR
+              {!account.is_active && <Badge variant="outline" className="border-white/40 text-white">Nonaktif</Badge>}
+            </span>
+          </span>
+          <span className="flex shrink-0 flex-col items-end gap-1">
+            <span className="text-[11px] tracking-[.18em] text-white/80">SALDO</span>
+            <span className="money text-xl font-semibold whitespace-nowrap">{formatRupiah(account.balance)}</span>
+          </span>
+        </span>
+        <span aria-hidden className="relative flex items-center gap-3">
+          <span className="h-7 w-10 rounded-md bg-white/30" />
+          <ContactlessPaymentIcon className="size-6 text-white/80" />
+        </span>
+      </button>
 
-        {account.type === "bank" && <HoloCard name={account.name} className="self-center" />}
-
-        <Link href={`/transaksi?akun=${account.id}`} className="self-start">
-          <Money value={account.balance} className="text-2xl font-semibold" />
-        </Link>
+      <Link href={`/transaksi?akun=${account.id}`} className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline">
+        Lihat transaksi
+      </Link>
 
         <Button
           type="button"
@@ -159,8 +176,7 @@ function AccountCard({ account, goal, goalsReady, onEdit, onEditGoal }: { accoun
             </Button>
           </div>
         )}
-      </CardContent>
-    </Card>
+    </div>
   )
 }
 
