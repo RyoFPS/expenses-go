@@ -12,8 +12,9 @@ export const CARD_PALETTE = [
 
 /** Gradasi stabil per akun: hash id -> satu warna palet. */
 export function cardGradient(id: string): string {
-  let h = 0
-  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  const [a, b] = CARD_PALETTE[h % CARD_PALETTE.length]
+  // FNV-1a: h*31 tidak menyebar bila dimodulo 8 (palet berukuran pangkat 2)
+  let h = 2166136261
+  for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619)
+  const [a, b] = CARD_PALETTE[(h >>> 0) % CARD_PALETTE.length]
   return `linear-gradient(135deg, ${a}, ${b})`
 }
