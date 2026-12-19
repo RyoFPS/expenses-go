@@ -109,6 +109,34 @@ async def test_empty_title_is_allowed(client) -> None:
     assert resp.status_code == 202
 
 
+# Notifikasi transaksi bale by BTN hanya punya judul, tanpa isi.
+TITLE_ONLY = make_payload(title="Payment Sate Madura pole-pole Successful", text="")
+
+
+async def test_title_only_is_accepted(client, db_sessionmaker) -> None:
+    resp = await client.post(URL, json=TITLE_ONLY, headers=AUTH)
+    assert resp.status_code == 202
+    async with db_sessionmaker() as s:
+        raw = await s.get(RawNotification, resp.json()["raw_id"])
+    assert raw.title == TITLE_ONLY["title"]
+    assert raw.text == ""
+
+
+async def test_title_only_is_idempotent(client, db_sessionmaker) -> None:
+    assert (await client.post(URL, json=TITLE_ONLY, headers=AUTH)).status_code == 202
+    assert (await client.post(URL, json=TITLE_ONLY, headers=AUTH)).json() == {"status": "duplicate"}
+    assert await count_raw(db_sessionmaker) == 1
+
+
+async def test_title_only_from_parsed_package_is_ignored(client, db_sessionmaker) -> None:
+    payload = {**TITLE_ONLY, "package_name": "com.bca.mybca.omni.android"}
+    resp = await client.post(URL, json=payload, headers=AUTH)
+    assert resp.status_code == 202
+    async with db_sessionmaker() as s:
+        raw = await s.get(RawNotification, resp.json()["raw_id"])
+    assert raw.parse_status == ParseStatus.ignored
+
+
 # --- auth -----------------------------------------------------------------
 
 
@@ -142,7 +170,7 @@ NOW_MS = int(datetime.now(UTC).timestamp() * 1000)
     [
         {k: v for k, v in make_payload().items() if k != "text"},
         {k: v for k, v in make_payload().items() if k != "posted_at"},
-        make_payload(text=""),
+        make_payload(title="  ", text=""),
         make_payload(package_name=""),
         make_payload(package_name="com.bad name"),
         make_payload(posted_at="1763700000123"),  # string, bukan int
@@ -157,7 +185,7 @@ NOW_MS = int(datetime.now(UTC).timestamp() * 1000)
     ids=[
         "missing-text",
         "missing-posted_at",
-        "empty-text",
+        "empty-title-and-text",
         "empty-package",
         "bad-package",
         "posted_at-string",
@@ -241,7 +269,7 @@ async def test_batch_empty_is_422(client) -> None:
 
 
 async def test_batch_one_invalid_item_rejects_whole_batch(client, db_sessionmaker) -> None:
-    resp = await client.post(BATCH_URL, json=[make_payload(), make_payload(text="")], headers=AUTH)
+    resp = await client.post(BATCH_URL, json=[make_payload(), make_payload(title="", text="")], headers=AUTH)
     assert resp.status_code == 422
     assert await count_raw(db_sessionmaker) == 0
 
