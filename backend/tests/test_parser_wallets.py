@@ -231,3 +231,33 @@ def test_jago_received_is_income_from_sender() -> None:
     result = get_parser(sample["package_name"]).parse(sample["title"], sample["text"])
     assert (result.type, result.amount, result.merchant) == ("income", 3_000_000, "BUDI CONTOH")
     assert result.confidence == 0.95
+
+
+@pytest.mark.parametrize(
+    ("text", "src", "dst"),
+    [
+        (JAGO_SAMPLES["jago_pocket_move"]["text"], None, "Jago GoPay Simpanan"),
+        (
+            "Rp50.000 has been moved from your Dana Darurat Pocket to your Main Pocket Pocket.",
+            "Jago Dana Darurat",
+            None,
+        ),
+        (
+            "Rp50.000 has been moved from your Dana Darurat Pocket to your GoPay Simpanan Pocket.",
+            "Jago Dana Darurat",
+            "Jago GoPay Simpanan",
+        ),
+    ],
+)
+def test_jago_pocket_move_is_pocket_transfer(text, src, dst) -> None:
+    result = JagoParser().parse("Jago", text)
+    assert (result.type, result.counterpart_account_type) == ("transfer", "pocket")
+    assert (result.account_hint, result.counterpart_hint) == (src, dst)
+    assert result.amount in (3_000_000, 50_000) and result.confidence == 0.95
+
+
+def test_jago_pocket_move_name_with_pocket_word() -> None:
+    result = JagoParser().parse(
+        "Jago", "Rp10.000 has been moved from your Holiday Pocket Pocket to your Main Pocket Pocket."
+    )
+    assert (result.account_hint, result.counterpart_hint) == ("Jago Holiday Pocket", None)

@@ -27,6 +27,12 @@ _JAGO_RECEIVED = re.compile(
     r"Need\s+help\?\s+Contact\s+Tanya\s+Jago\s+at\s+1500\s+746\.",
     re.DOTALL,
 )
+# "...from your Main Pocket Pocket to your GoPay Simpanan Pocket." -> nama pocket + " Pocket"
+_JAGO_POCKET_MOVE = re.compile(
+    r"(?P<amount>Rp\s*[\d.,]+)\s+has\s+been\s+moved\s+from\s+your\s+(?P<src>.+)\s+Pocket\s+"
+    r"to\s+your\s+(?P<dst>.+)\s+Pocket\.",
+    re.DOTALL,
+)
 _OVO_PAYMENT = re.compile(
     r"Yay,\s+pembayaran\s+sebesar\s+(?P<amount>Rp\s*[\d.,]+)\s+di\s+"
     r"(?P<merchant>.+?)\s+telah\s+berhasil\s+🥳✨",
@@ -78,6 +84,11 @@ class DanaParser:
         )
 
 
+def _jago_pocket_account(pocket: str) -> str | None:
+    pocket = " ".join(pocket.split())
+    return None if pocket.casefold() == "main pocket" else f"Jago {pocket}"
+
+
 class JagoParser:
     package_names = {"com.jago.digitalBanking"}
 
@@ -85,6 +96,16 @@ class JagoParser:
         if title.strip() != "Jago":
             return None
         body = text.strip()
+        if move := _JAGO_POCKET_MOVE.fullmatch(body):
+            amount = parse_amount(move.group("amount"))
+            return ParsedTransaction(
+                type="transfer",
+                amount=amount.rupiah,
+                account_hint=_jago_pocket_account(move.group("src")),
+                counterpart_hint=_jago_pocket_account(move.group("dst")),
+                counterpart_account_type="pocket",
+                confidence=0.95 if amount.exact else 0.5,
+            )
         match = _JAGO_PAYMENT.fullmatch(body)
         tx_type = "expense"
         if match is None:

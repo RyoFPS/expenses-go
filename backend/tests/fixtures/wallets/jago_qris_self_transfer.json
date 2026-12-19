@@ -15,5 +15,11 @@
     "title": "Jago",
     "text": "BUDI CONTOH has sent Rp3.000.000 to you. Need help? Contact Tanya Jago at 1500 746.",
     "provenance": "Raw notification 2026-12-20 (BTN -> Jago transfer); sender name anonymized."
+  },
+  "jago_pocket_move": {
+    "package_name": "com.jago.digitalBanking",
+    "title": "Jago",
+    "text": "Rp3.000.000 has been moved from your Main Pocket Pocket to your GoPay Simpanan Pocket.",
+    "provenance": "Raw notification 2026-12-20 01:07 WIB (pindah pocket), verbatim."
   }
 }
