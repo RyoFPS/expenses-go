@@ -16,7 +16,7 @@
 
 ## Review Focus
 - Judul hanya spasi + text kosong → harus 422 (Task 1).
-- Notifikasi judul-saja dari app yang sudah punya parser (BCA/GoPay/…) → tidak boleh error 500; jadi `ignored` (Task 1).
+- Notifikasi judul-saja dari app yang sudah punya parser → tidak boleh error 500; judul tak dikenal → `ignored`, judul transaksi dikenal (mis. BCA "Catatan Finansial") → `failed` agar terlihat di Review (Task 1).
 - Idempotensi: notifikasi judul-saja yang sama dikirim dua kali → satu baris (hash sudah mencakup title) (Task 1).
 - Android: judul ada, text & bigText null → `text == ""` (Task 3).
 

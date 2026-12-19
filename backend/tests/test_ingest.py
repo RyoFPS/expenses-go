@@ -137,6 +137,16 @@ async def test_title_only_from_parsed_package_is_ignored(client, db_sessionmaker
     assert raw.parse_status == ParseStatus.ignored
 
 
+async def test_title_only_with_transaction_title_goes_to_review(client, db_sessionmaker) -> None:
+    # Judul transaksi dikenal tapi tanpa nominal: tetap terlihat di Review, bukan hilang diam-diam.
+    payload = {**TITLE_ONLY, "package_name": "com.bca.mybca.omni.android", "title": "Catatan Finansial"}
+    resp = await client.post(URL, json=payload, headers=AUTH)
+    assert resp.status_code == 202
+    async with db_sessionmaker() as s:
+        raw = await s.get(RawNotification, resp.json()["raw_id"])
+    assert raw.parse_status == ParseStatus.failed
+
+
 # --- auth -----------------------------------------------------------------
 
 
