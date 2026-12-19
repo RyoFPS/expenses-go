@@ -355,3 +355,16 @@ async def test_jago_pocket_move_reparse_after_pocket_account_created(db_sessionm
         names = {a.id: a.name for a in (await session.scalars(select(Account))).all()}
         assert (tx.type, tx.amount) == (TransactionType.transfer, 3_000_000)
         assert (names[tx.account_id], names[tx.to_account_id]) == ("Jago Utama", "Jago GoPay Simpanan")
+
+
+async def test_jago_same_amount_moves_to_different_pockets_both_recorded(db_sessionmaker) -> None:
+    async with db_sessionmaker() as session:
+        await _pocket_accounts(session)
+        for dst in ("Dana Darurat", "GoPay Simpanan"):
+            text = f"Rp500.000 has been moved from your Main Pocket Pocket to your {dst} Pocket."
+            assert await _reparse_jago(session, text) == ParseStatus.parsed
+
+    async with db_sessionmaker() as session:
+        txs = (await session.scalars(select(Transaction))).all()
+        names = {a.id: a.name for a in (await session.scalars(select(Account))).all()}
+        assert sorted(names[tx.to_account_id] for tx in txs) == ["Jago Dana Darurat", "Jago GoPay Simpanan"]

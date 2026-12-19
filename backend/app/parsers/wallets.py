@@ -101,6 +101,8 @@ class JagoParser:
             return ParsedTransaction(
                 type="transfer",
                 amount=amount.rupiah,
+                # pocket tujuan masuk dedup_hash: dua pindahan senilai di menit yang sama tetap dua
+                merchant=" ".join(move.group("dst").split()),
                 account_hint=_jago_pocket_account(move.group("src")),
                 counterpart_hint=_jago_pocket_account(move.group("dst")),
                 counterpart_account_type="pocket",
