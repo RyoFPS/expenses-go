@@ -34,6 +34,19 @@ class ProcessingError(Exception):
     """Raw valid tetapi tidak bisa diproses (mis. akun belum dibuat) -> failed."""
 
 
+class _SamePocketAccount(Exception):
+    """Pindah pocket yang asal & tujuannya jatuh ke akun yang sama -> ignored (D-045)."""
+
+
+async def _pocket_account(session: AsyncSession, name: str | None, fallback: Account) -> Account:
+    if name is None:
+        return fallback
+    account = await session.scalar(
+        select(Account).where(func.lower(Account.name) == name.casefold(), Account.is_active.is_(True))
+    )
+    return account or fallback
+
+
 async def _has_transaction(session: AsyncSession, raw_id: uuid.UUID) -> bool:
     return bool(
         await session.scalar(
@@ -97,7 +110,13 @@ async def _create_transaction(
     tx_type = TransactionType(parsed.type)
     to_account_id = None
     needs_review = parsed.confidence < REVIEW_THRESHOLD
-    if tx_type == TransactionType.transfer:
+    if parsed.counterpart_account_type == "pocket":
+        package_account = account
+        account = await _pocket_account(session, parsed.account_hint, package_account)
+        to_account_id = (await _pocket_account(session, parsed.counterpart_hint, package_account)).id
+        if to_account_id == account.id:
+            raise _SamePocketAccount
+    elif tx_type == TransactionType.transfer:
         to_account_id = await _resolve_transfer_target(session, parsed, account)
         if to_account_id is None:
             # Transfer ke pihak luar dicatat sebagai pengeluaran (D-002).
@@ -166,6 +185,8 @@ async def process_raw(session: AsyncSession, raw: RawNotification) -> ParseStatu
             else:
                 await _create_transaction(session, raw, parsed)
                 status, error = ParseStatus.parsed, None
+    except _SamePocketAccount:
+        status, error = ParseStatus.ignored, None
     except (ParseError, ProcessingError, ValueError) as exc:
         status, error = ParseStatus.failed, f"{type(exc).__name__}: {exc}"
     except Exception as exc:  # noqa: BLE001 - satu raw rusak tidak boleh menggagalkan ingest

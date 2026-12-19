@@ -261,3 +261,97 @@ def test_jago_pocket_move_name_with_pocket_word() -> None:
         "Jago", "Rp10.000 has been moved from your Holiday Pocket Pocket to your Main Pocket Pocket."
     )
     assert (result.account_hint, result.counterpart_hint) == ("Jago Holiday Pocket", None)
+
+
+async def _pocket_accounts(session, *, pockets: bool = True) -> None:
+    session.add(Account(name="Jago Utama", type=AccountType.bank, package_name="com.jago.digitalBanking"))
+    if pockets:
+        session.add_all(
+            [
+                Account(name="Jago GoPay Simpanan", type=AccountType.bank),
+                Account(name="Jago Dana Darurat", type=AccountType.bank),
+                Account(name="Jago Lama", type=AccountType.bank, is_active=False),
+            ]
+        )
+
+
+async def _reparse_jago(session, text: str) -> ParseStatus:
+    raw = RawNotification(
+        package_name="com.jago.digitalBanking",
+        title="Jago",
+        text=text,
+        posted_at=datetime(2026, 12, 20, 1, 7, tzinfo=UTC),
+        content_hash=text,
+    )
+    session.add(raw)
+    await session.commit()
+    return await reparse(session, raw.id)
+
+
+@pytest.mark.parametrize(
+    ("text", "src", "dst"),
+    [
+        (JAGO_SAMPLES["jago_pocket_move"]["text"], "Jago Utama", "Jago GoPay Simpanan"),
+        (
+            "Rp1.000 has been moved from your gopay simpanan Pocket to your Main Pocket Pocket.",
+            "Jago GoPay Simpanan",
+            "Jago Utama",
+        ),
+        (
+            "Rp1.000 has been moved from your Dana Darurat Pocket to your GoPay Simpanan Pocket.",
+            "Jago Dana Darurat",
+            "Jago GoPay Simpanan",
+        ),
+        (
+            "Rp1.000 has been moved from your Liburan Pocket to your Dana Darurat Pocket.",
+            "Jago Utama",
+            "Jago Dana Darurat",
+        ),
+        (
+            "Rp1.000 has been moved from your Lama Pocket to your Dana Darurat Pocket.",
+            "Jago Utama",
+            "Jago Dana Darurat",
+        ),
+    ],
+)
+async def test_jago_pocket_move_resolves_accounts(db_sessionmaker, text, src, dst) -> None:
+    async with db_sessionmaker() as session:
+        await _pocket_accounts(session)
+        assert await _reparse_jago(session, text) == ParseStatus.parsed
+
+    async with db_sessionmaker() as session:
+        [tx] = (await session.scalars(select(Transaction))).all()
+        names = {a.id: a.name for a in (await session.scalars(select(Account))).all()}
+        assert (tx.type, tx.source) == (TransactionType.transfer, TransactionSource.notification)
+        assert (names[tx.account_id], names[tx.to_account_id]) == (src, dst)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Rp1.000 has been moved from your Main Pocket Pocket to your Liburan Pocket.",
+        "Rp1.000 has been moved from your Liburan Pocket to your Main Pocket Pocket.",
+    ],
+)
+async def test_jago_pocket_move_within_main_is_ignored(db_sessionmaker, text) -> None:
+    async with db_sessionmaker() as session:
+        await _pocket_accounts(session)
+        assert await _reparse_jago(session, text) == ParseStatus.ignored
+        assert (await session.scalars(select(Transaction))).all() == []
+
+
+async def test_jago_pocket_move_reparse_after_pocket_account_created(db_sessionmaker) -> None:
+    text = JAGO_SAMPLES["jago_pocket_move"]["text"]
+    async with db_sessionmaker() as session:
+        await _pocket_accounts(session, pockets=False)
+        assert await _reparse_jago(session, text) == ParseStatus.ignored
+        session.add(Account(name="Jago GoPay Simpanan", type=AccountType.bank))
+        await session.commit()
+        raw_id = await session.scalar(select(RawNotification.id))
+        assert await reparse(session, raw_id) == ParseStatus.parsed
+
+    async with db_sessionmaker() as session:
+        [tx] = (await session.scalars(select(Transaction))).all()
+        names = {a.id: a.name for a in (await session.scalars(select(Account))).all()}
+        assert (tx.type, tx.amount) == (TransactionType.transfer, 3_000_000)
+        assert (names[tx.account_id], names[tx.to_account_id]) == ("Jago Utama", "Jago GoPay Simpanan")

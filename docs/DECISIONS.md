@@ -293,3 +293,10 @@ Kategori bertipe `transfer` dapat disimpan pada transaksi transfer dan dipakai u
 menambah pemasukan atau pengeluaran di laporan. Migrasi membuat kategori transfer "Tarik Tunai" dan
 mengaitkan transaksi tarik tunai BCA yang sudah ada. Notifikasi BCA berkategori "Uang Tunai" berikutnya
 memakai kategori tersebut. Category rules tetap hanya untuk pemasukan dan pengeluaran.
+
+### D-045: Pocket Jago sebagai akun
+Pocket Jago dicatat sebagai akun biasa bernama `Jago <nama pocket>` (tanpa package); akun ber-package Jago
+adalah Main Pocket. Notifikasi "RpX has been moved from your A Pocket to your B Pocket." menjadi transfer
+antara akun-akun itu (nama dicocokkan tanpa beda huruf besar/kecil, hanya akun aktif). Pocket tanpa akun
+aktif dihitung ke akun Main Pocket; bila asal dan tujuan jatuh ke akun yang sama, raw ditandai `ignored`.
+Pindah pocket tidak pernah dicatat sebagai pemasukan/pengeluaran karena uangnya tidak keluar dari Jago.
