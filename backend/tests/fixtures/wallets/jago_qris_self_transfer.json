@@ -9,5 +9,11 @@
     "package_name": "id.dana",
     "title": "Pembayaran Masuk",
     "text": "Rp1.565 diterima DANA Bisnis."
+  },
+  "jago_received": {
+    "package_name": "com.jago.digitalBanking",
+    "title": "Jago",
+    "text": "BUDI CONTOH has sent Rp3.000.000 to you. Need help? Contact Tanya Jago at 1500 746.",
+    "provenance": "Raw notification 2026-12-20 (BTN -> Jago transfer); sender name anonymized."
   }
 }

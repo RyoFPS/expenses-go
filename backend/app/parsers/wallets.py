@@ -22,6 +22,11 @@ _JAGO_PAYMENT = re.compile(
     r"Need\s+help\?\s+Contact\s+Tanya\s+Jago\s+at\s+1500\s+746\.",
     re.DOTALL,
 )
+_JAGO_RECEIVED = re.compile(
+    r"(?P<merchant>.+?)\s+has\s+sent\s+(?P<amount>Rp\s*[\d.,]+)\s+to\s+you\.\s+"
+    r"Need\s+help\?\s+Contact\s+Tanya\s+Jago\s+at\s+1500\s+746\.",
+    re.DOTALL,
+)
 _OVO_PAYMENT = re.compile(
     r"Yay,\s+pembayaran\s+sebesar\s+(?P<amount>Rp\s*[\d.,]+)\s+di\s+"
     r"(?P<merchant>.+?)\s+telah\s+berhasil\s+🥳✨",
@@ -79,12 +84,16 @@ class JagoParser:
     def parse(self, title: str, text: str) -> ParsedTransaction | None:
         if title.strip() != "Jago":
             return None
-        match = _JAGO_PAYMENT.fullmatch(text.strip())
+        body = text.strip()
+        match = _JAGO_PAYMENT.fullmatch(body)
+        tx_type = "expense"
+        if match is None:
+            match, tx_type = _JAGO_RECEIVED.fullmatch(body), "income"
         if match is None:
             raise ParseError("format pembayaran Jago belum dikenali")
         amount = parse_amount(match.group("amount"))
         return ParsedTransaction(
-            type="expense",
+            type=tx_type,
             amount=amount.rupiah,
             merchant=" ".join(match.group("merchant").split()),
             confidence=0.95 if amount.exact else 0.5,

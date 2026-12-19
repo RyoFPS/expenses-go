@@ -224,3 +224,10 @@ async def test_linked_manual_gopay_payment_survives_reparse(db_sessionmaker) -> 
         assert (tx.id, tx.source, tx.note, tx.amount, tx.raw_notification_id) == (
             manual.id, TransactionSource.manual, "Wifi Bulan November", 298590, raw.id
         )
+
+
+def test_jago_received_is_income_from_sender() -> None:
+    sample = JAGO_SAMPLES["jago_received"]
+    result = get_parser(sample["package_name"]).parse(sample["title"], sample["text"])
+    assert (result.type, result.amount, result.merchant) == ("income", 3_000_000, "BUDI CONTOH")
+    assert result.confidence == 0.95
