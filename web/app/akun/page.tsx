@@ -54,7 +54,7 @@ export default function AccountsPage() {
           action={<Button onClick={() => setEditing("new")}>Tambah akun</Button>}
         />
       ) : (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {data.map((a) => (
             <li key={a.id}>
               <AccountCard
@@ -108,13 +108,13 @@ function AccountCard({ account, goal, goalsReady, onEdit, onEditGoal }: { accoun
                 {account.name}
               </span>
             </span>
-            <span className="flex items-center gap-2 text-sm text-white/80">
+            <span className="flex items-center gap-2 text-sm text-white">
               {ACCOUNT_TYPE_LABEL[account.type]} • IDR
               {!account.is_active && <Badge variant="outline" className="border-white/40 text-white">Nonaktif</Badge>}
             </span>
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1">
-            <span className="text-[11px] tracking-[.18em] text-white/80">SALDO</span>
+            <span className="text-[11px] tracking-[.18em] text-white">SALDO</span>
             <span className="money text-xl font-semibold whitespace-nowrap">{formatRupiah(account.balance)}</span>
           </span>
         </span>

@@ -221,6 +221,7 @@ test("akun: kartu tanpa pembungkus, tap membuka dialog ubah", async ({ page }) =
   const card = item.getByRole("button", { name: /^Ubah akun/ })
   await expect(card).toContainText("SALDO")
   await expect(card).toContainText("Bank • IDR")
+  for (const text of ["Bank • IDR", "SALDO"]) await expect(card.getByText(text, { exact: true })).toHaveCSS("color", "rgb(255, 255, 255)") // kontras >= 4.5
   await expect(item.getByRole("button", { name: /^Ubah BCA$/ })).toHaveCount(0) // ikon edit lama hilang
   await expect(item.getByRole("link", { name: "Lihat transaksi" })).toHaveAttribute("href", /\/transaksi\?akun=/)
   await expect(page.getByRole("group", { name: /^Kartu bank/ })).toHaveCount(0) // HoloCard hilang
@@ -237,6 +238,16 @@ test("akun: kartu tanpa pembungkus, tap membuka dialog ubah", async ({ page }) =
   }
   await page.getByRole("button", { name: /Mode (gelap|terang)/ }).filter({ visible: true }).click()
   await expect(card).toBeVisible()
+  await expectNoHorizontalScroll(page)
+})
+
+test("akun: nama kartu terbaca di lebar tablet", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "lebar tablet diatur manual")
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await page.goto("/akun")
+  const name = page.locator("main").getByRole("button", { name: /^Ubah akun BCA / }).locator(".truncate")
+  await expect(name).toBeVisible()
+  expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth), "nama tidak terpotong").toBe(true)
   await expectNoHorizontalScroll(page)
 })
 
