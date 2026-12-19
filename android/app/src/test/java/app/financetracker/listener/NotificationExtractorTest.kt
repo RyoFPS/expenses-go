@@ -40,9 +40,17 @@ class NotificationExtractorTest {
         assertEquals("hanya big", extract(text = null, bigText = "hanya big")!!.text)
     }
 
-    @Test fun `ignores empty or blank body`() {
-        assertNull(extract(text = null, bigText = null))
-        assertNull(extract(text = "   ", bigText = ""))
+    // bale by BTN: notifikasi transaksi hanya punya judul.
+    @Test fun `keeps title-only notification with empty text`() {
+        val n = extract(title = "Payment Sate Madura pole-pole Successful", text = null, bigText = null)!!
+        assertEquals("Payment Sate Madura pole-pole Successful", n.title)
+        assertEquals("", n.text)
+        assertEquals("", extract(text = "   ", bigText = "")!!.text)
+    }
+
+    @Test fun `ignores notification without title and body`() {
+        assertNull(extract(title = null, text = null, bigText = null))
+        assertNull(extract(title = "  ", text = "   ", bigText = ""))
     }
 
     @Test fun `null title becomes empty and whitespace is preserved`() {

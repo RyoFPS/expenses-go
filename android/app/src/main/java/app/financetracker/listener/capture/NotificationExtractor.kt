@@ -17,7 +17,8 @@ object NotificationExtractor {
     /**
      * - Abaikan package yang tidak dipantau, notifikasi group summary (ringkasan dari notifikasi anak
      *   yang juga ditangkap), dan notifikasi ongoing (progress/foreground service, bukan transaksi).
-     * - text = yang terpanjang dari EXTRA_TEXT dan EXTRA_BIG_TEXT (PRD §12.2). Kosong -> diabaikan.
+     * - text = yang terpanjang dari EXTRA_TEXT dan EXTRA_BIG_TEXT (PRD §12.2). Boleh kosong bila judul ada
+     *   (notifikasi transaksi bale by BTN hanya punya judul); judul dan isi kosong -> diabaikan.
      * - Teks tidak diubah selain dipotong ke batas server (sangat jarang terjadi).
      */
     fun extract(
@@ -33,11 +34,12 @@ object NotificationExtractor {
     ): CapturedNotification? {
         if (packageName !in monitored || isGroupSummary || isOngoing) return null
         val body = listOfNotNull(text?.toString(), bigText?.toString()).maxByOrNull { it.length }
-        if (body.isNullOrBlank()) return null
+        val titleText = title?.toString().orEmpty()
+        if (body.isNullOrBlank() && titleText.isBlank()) return null
         return CapturedNotification(
             packageName = packageName,
-            title = title?.toString().orEmpty().take(MAX_TITLE),
-            text = body.take(MAX_TEXT),
+            title = titleText.take(MAX_TITLE),
+            text = if (body.isNullOrBlank()) "" else body.take(MAX_TEXT),
             postedAt = postedAt,
             key = key,
         )
