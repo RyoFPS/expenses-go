@@ -305,7 +305,7 @@ Pindah pocket tidak pernah dicatat sebagai pemasukan/pengeluaran karena uangnya 
 Notifikasi bale by BTN hanya berupa judul (`Payment <toko> Successful`, `Transfer Antar Bank Ke <nama> …`).
 Parser mengembalikan `AmountMissing`; raw diberi `parse_status = needs_amount` (draf, bukan transaksi) dan
 tampil di tab Review "Isi nominal", atau langsung menjadi transfer bila ada income notifikasi di akun lain
-dalam 2 menit yang merchant-nya cocok nama draf (huruf kecil, tanda baca diabaikan, sama atau awalan pada
+dalam 2 menit yang merchant-nya atau nama akunnya cocok nama draf (`Pembelian GoPay Berhasil` -> akun GoPay) (huruf kecil, tanda baca diabaikan, sama atau awalan pada
 batas kata), apa pun urutan kedatangannya. Transfer itu memakai nominal/waktu/merchant income, akun asal
 BTN, `needs_review` False. Penerimaan QRIS DANA ke toko yang tetap tanpa pasangan ditandai needs_review.
 `match_transfer` kini mengambil `needs_review` dari sisi keluar saja. Biaya admin tidak dicatat otomatis;

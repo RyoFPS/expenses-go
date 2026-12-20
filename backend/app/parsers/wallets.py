@@ -9,7 +9,8 @@ _GOPAY_PAYMENT = re.compile(
     r"Mantaap,\s+kamu\s+barusan\s+bayar\s+(?P<amount>Rp\s*[\d.,]+)\s+ke\s+(?P<merchant>.+)\.",
     re.DOTALL,
 )
-_GOPAY_TOPUP = re.compile(r"Top\s+up\s+(?P<amount>Rp\s*[\d.,]+)\s+via\s+GoPay\s+udah\s+masuk\.")
+# "via GoPay" (VA) atau "via BTN Internet Banking App" (sejak 2026-12)
+_GOPAY_TOPUP = re.compile(r"Top\s+up\s+(?P<amount>Rp\s*[\d.,]+)\s+via\s+\S.*?\s+udah\s+masuk\.")
 _GOPAY_SALDO_PAYMENT = re.compile(
     r"Kamu\s+baru\s+aja\s+bayar\s+(?P<amount>Rp\s*[\d.,]+)\s+ke\s+"
     r"(?P<merchant>.+?)\s+pake\s+GoPay\s+Saldo\.",

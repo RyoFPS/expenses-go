@@ -42,6 +42,7 @@ async def accounts(db_sessionmaker) -> dict[str, Account]:
             "Jago": Account(name="Jago", type=AccountType.bank, package_name=JAGO),
             "DANA": Account(name="DANA", type=AccountType.ewallet, package_name=DANA),
             "BCA": Account(name="BCA", type=AccountType.bank, package_name=BCA),
+            "Gopay": Account(name="Gopay", type=AccountType.ewallet, package_name="com.gojek.gopay"),
         }
         s.add_all(accs.values())
         await s.commit()
@@ -165,3 +166,16 @@ async def test_identical_self_transfers_same_minute_all_pair(db_sessionmaker, ac
         dana_id, st = await raw(db_sessionmaker, DANA, "Pembayaran Masuk", "Rp10.000.000 diterima di Ryo Games, Service.", at + timedelta(seconds=2))
         assert st == ParseStatus.parsed
     assert [(t.type, t.amount) for t in await txs(db_sessionmaker)] == [(TransactionType.transfer, 10_000_000)] * 2
+
+
+@pytest.mark.parametrize("btn_first", [True, False])
+async def test_btn_purchase_gopay_pairs_by_account_name(db_sessionmaker, accounts, btn_first) -> None:
+    # GoPay menyebut "via BTN Internet Banking App", BTN menyebut "Pembelian GoPay": nama draf cocok nama akun.
+    gopay = ("com.gojek.gopay", "Top up berhasil", "Top up Rp300.000 via BTN Internet Banking App udah masuk.", T0)
+    btn = (BTN, "Pembelian GoPay Berhasil", "", T0 + timedelta(seconds=1))
+    for pkg, title, text, at in (btn, gopay) if btn_first else (gopay, btn):
+        await raw(db_sessionmaker, pkg, title, text, at)
+    [tx] = await txs(db_sessionmaker)
+    assert (tx.type, tx.amount, tx.account_id, tx.to_account_id, tx.needs_review) == (
+        TransactionType.transfer, 300_000, accounts["BTN"].id, accounts["Gopay"].id, False
+    )

@@ -20,5 +20,17 @@
     "title": "Transfer Antar Bank Ke ALEK CONTOH - BANK BRI ...",
     "text": "",
     "provenance": "Contoh dari pengguna di chat 2026-12-19."
+  },
+  "purchase_gopay": {
+    "package_name": "id.co.btn.mobilebanking.android",
+    "title": "Pembelian GoPay Berhasil",
+    "text": "",
+    "provenance": "Raw notification 2026-12-20 14:43:50 WIB (top up GoPay dari BTN), verbatim."
+  },
+  "gopay_topup_from_btn": {
+    "package_name": "com.gojek.gopay",
+    "title": "Top up berhasil",
+    "text": "Top up Rp300.000 via BTN Internet Banking App udah masuk.",
+    "provenance": "Raw notification 2026-12-20 14:43:49 WIB, verbatim."
   }
 }

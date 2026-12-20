@@ -29,6 +29,11 @@ def names_match(a: str | None, b: str | None) -> bool:
     return bool(short) and (long == short or long.startswith(short + " "))
 
 
+def _matches(name: str | None, income: Transaction, account_name: str) -> bool:
+    # Merchant income (pengirim Jago, toko QRIS DANA) atau nama akunnya ("Pembelian GoPay" -> akun GoPay).
+    return names_match(name, income.merchant) or names_match(name, account_name)
+
+
 def _draft_name(raw: RawNotification) -> str | None:
     parser = get_parser(raw.package_name)
     try:
@@ -55,8 +60,9 @@ async def pair_draft(
     session: AsyncSession, raw: RawNotification, name: str, account: Account
 ) -> Transaction | None:
     """Draf baru/diparse ulang: cari income notifikasi terdekat bernama cocok di akun lain."""
-    candidates = await session.scalars(
-        select(Transaction)
+    candidates = await session.execute(
+        select(Transaction, Account.name)
+        .join(Account, Account.id == Transaction.account_id)
         .where(
             Transaction.type == TransactionType.income,
             Transaction.source == TransactionSource.notification,
@@ -64,10 +70,10 @@ async def pair_draft(
             Transaction.occurred_at.between(raw.posted_at - WINDOW, raw.posted_at + WINDOW),
         )
         .order_by(func.abs(func.extract("epoch", Transaction.occurred_at - raw.posted_at)), Transaction.id)
-        .with_for_update()
+        .with_for_update(of=Transaction)
     )
-    for income in candidates:
-        if names_match(name, income.merchant):
+    for income, account_name in candidates:
+        if _matches(name, income, account_name):
             _to_transfer(income, raw, account)
             await session.flush()
             logger.info("draft paired raw=%s tx=%s", raw.id, income.id)
@@ -88,8 +94,10 @@ async def pair_income(session: AsyncSession, income: Transaction) -> Transaction
         .order_by(func.abs(func.extract("epoch", RawNotification.posted_at - income.occurred_at)), RawNotification.id)
         .with_for_update()
     )
+    income_account = await session.get(Account, income.account_id)
+    assert income_account is not None
     for raw in drafts:
-        if not names_match(_draft_name(raw), income.merchant):
+        if not _matches(_draft_name(raw), income, income_account.name):
             continue
         account = await session.scalar(
             select(Account).where(Account.package_name == raw.package_name, Account.is_active.is_(True))

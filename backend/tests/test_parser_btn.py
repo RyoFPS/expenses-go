@@ -18,6 +18,7 @@ SAMPLES = json.loads(
         ("payment_soto", "SOTO MIE BOGOR 99 BNK OJI"),
         ("transfer_truncated", "BUDI CONTOH"),
         ("transfer_bank", "ALEK CONTOH"),
+        ("purchase_gopay", "GoPay"),
     ],
 )
 def test_btn_transaction_titles_need_amount(key, name) -> None:
@@ -25,9 +26,16 @@ def test_btn_transaction_titles_need_amount(key, name) -> None:
     assert get_parser(s["package_name"]).parse(s["title"], s["text"]) == AmountMissing(merchant=name)
 
 
-def test_btn_unknown_successful_title_fails() -> None:
+@pytest.mark.parametrize("title", ["Top Up Something Successful", "Top Up Something Berhasil"])
+def test_btn_unknown_successful_title_fails(title) -> None:
     with pytest.raises(ParseError):
-        BtnParser().parse("Top Up Something Successful", "")
+        BtnParser().parse(title, "")
+
+
+def test_gopay_topup_from_bank_app_is_income() -> None:
+    s = SAMPLES["gopay_topup_from_btn"]
+    result = get_parser(s["package_name"]).parse(s["title"], s["text"])
+    assert (result.type, result.amount, result.merchant) == ("income", 300_000, None)
 
 
 @pytest.mark.parametrize(
