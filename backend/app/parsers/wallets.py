@@ -16,7 +16,7 @@ _GOPAY_SALDO_PAYMENT = re.compile(
     re.DOTALL,
 )
 # "diterima DANA Bisnis." (lama) atau "diterima di <nama toko QRIS>." (sejak 2026-12)
-_DANA_RECEIPT = re.compile(r"(?P<amount>Rp\s*[\d.,]+)\s+diterima\s+(?:DANA\s+Bisnis|di\s+\S.*?)\.")
+_DANA_RECEIPT = re.compile(r"(?P<amount>Rp\s*[\d.,]+)\s+diterima\s+(?:DANA\s+Bisnis|di\s+(?P<store>\S.*?))\.")
 _JAGO_PAYMENT = re.compile(
     r"You\s+have\s+paid\s+(?P<amount>Rp\s*[\d.,]+)\s+to\s+(?P<merchant>.+?)\.\s+"
     r"Need\s+help\?\s+Contact\s+Tanya\s+Jago\s+at\s+1500\s+746\.",
@@ -79,8 +79,13 @@ class DanaParser:
         if match is None:
             raise ParseError("format pembayaran masuk DANA Bisnis belum dikenali")
         amount = parse_amount(match.group("amount"))
+        store = match.group("store")
         return ParsedTransaction(
-            type="income", amount=amount.rupiah, confidence=0.95 if amount.exact else 0.5
+            type="income",
+            amount=amount.rupiah,
+            merchant=" ".join(store.split()) if store else None,
+            review_if_unpaired=store is not None,
+            confidence=0.95 if amount.exact else 0.5,
         )
 
 

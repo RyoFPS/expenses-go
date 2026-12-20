@@ -2,6 +2,7 @@
 
 from app.parsers.base import Parser
 from app.parsers.bca import BcaParser
+from app.parsers.btn import BtnParser
 from app.parsers.wallets import DanaParser, GopayParser, JagoParser, OvoParser
 
 _REGISTRY: dict[str, Parser] = {}
@@ -28,5 +29,5 @@ def registered_packages() -> set[str]:
     return set(_REGISTRY)
 
 
-for _p in (BcaParser(), GopayParser(), DanaParser(), JagoParser(), OvoParser()):
+for _p in (BcaParser(), BtnParser(), GopayParser(), DanaParser(), JagoParser(), OvoParser()):
     register(_p)

@@ -1,0 +1,24 @@
+{
+  "provenance": "Judul notifikasi bale by BTN asli 2026-12-20 (isi selalu kosong); nama orang disamarkan tanpa mengubah struktur judul.",
+  "payment_gen_motor": {
+    "package_name": "id.co.btn.mobilebanking.android",
+    "title": "Payment GEN MOTOR Successful",
+    "text": ""
+  },
+  "payment_soto": {
+    "package_name": "id.co.btn.mobilebanking.android",
+    "title": "Payment SOTO MIE BOGOR 99 BNK OJI Successful",
+    "text": ""
+  },
+  "transfer_truncated": {
+    "package_name": "id.co.btn.mobilebanking.android",
+    "title": "Transfer Antar Bank Ke BUDI CONTOH  ...",
+    "text": ""
+  },
+  "transfer_bank": {
+    "package_name": "id.co.btn.mobilebanking.android",
+    "title": "Transfer Antar Bank Ke ALEK CONTOH - BANK BRI ...",
+    "text": "",
+    "provenance": "Contoh dari pengguna di chat 2026-12-19."
+  }
+}

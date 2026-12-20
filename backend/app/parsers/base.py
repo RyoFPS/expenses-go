@@ -19,6 +19,14 @@ class ParsedTransaction(BaseModel):
     # Tambahan di luar PRD (D-042): keterangan untuk transaksi, mis. "Pembatalan pengeluaran ...".
     note: str | None = Field(default=None, max_length=1000)
     confidence: float = Field(ge=0, le=1)
+    # D-046: income yang tetap tanpa pasangan transfer ditandai needs_review (mis. QRIS DANA dari teman).
+    review_if_unpaired: bool = False
+
+
+class AmountMissing(BaseModel):
+    """D-046: notifikasi transaksi tanpa nominal (BTN) -> draf parse_status=needs_amount."""
+
+    merchant: str = Field(min_length=1)
 
 
 class ParseError(Exception):
@@ -28,6 +36,6 @@ class ParseError(Exception):
 class Parser(Protocol):
     package_names: set[str]
 
-    def parse(self, title: str, text: str) -> ParsedTransaction | None:
+    def parse(self, title: str, text: str) -> ParsedTransaction | AmountMissing | None:
         """Kembalikan None untuk notifikasi non-transaksi (promo, OTP, info)."""
         ...

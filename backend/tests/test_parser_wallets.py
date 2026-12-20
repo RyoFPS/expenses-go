@@ -51,6 +51,9 @@ def test_dana_store_receipt_is_income() -> None:
     sample = SAMPLES["dana_store"]
     incoming = get_parser(sample["package_name"]).parse(sample["title"], sample["text"])
     assert (incoming.type, incoming.amount, incoming.confidence) == ("income", 50000, 0.95)
+    assert (incoming.merchant, incoming.review_if_unpaired) == ("Toko Contoh, Service", True)
+    legacy = DanaParser().parse("Pembayaran Masuk", "Rp2.460 diterima DANA Bisnis.")
+    assert (legacy.merchant, legacy.review_if_unpaired) == (None, False)
 
 
 async def test_ignored_observed_pair_reparses_as_transfer(db_sessionmaker) -> None:
