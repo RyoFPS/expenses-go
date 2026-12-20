@@ -101,7 +101,7 @@ async def _resolve_transfer_target(
 
 
 async def _create_transaction(
-    session: AsyncSession, raw: RawNotification, parsed: ParsedTransaction
+    session: AsyncSession, raw: RawNotification, parsed: ParsedTransaction, *, dedup: bool = True
 ) -> Transaction | None:
     account = await _account_for(session, raw.package_name)
     occurred_at: datetime = parsed.occurred_at or raw.posted_at
@@ -137,7 +137,7 @@ async def _create_transaction(
         "occurred_at": occurred_at,
         "source": TransactionSource.notification,
         "raw_notification_id": raw.id,
-        "dedup_hash": dedup_hash(account.id, tx_type, parsed.amount, parsed.merchant, occurred_at),
+        "dedup_hash": dedup_hash(account.id, tx_type, parsed.amount, parsed.merchant, occurred_at) if dedup else None,
         "needs_review": needs_review,
     }
     tx_id = await session.scalar(
@@ -252,6 +252,8 @@ async def complete_draft(session: AsyncSession, raw: RawNotification, amount: in
     if not isinstance(draft, AmountMissing):
         raise ProcessingError("notifikasi ini bukan lagi draf tanpa nominal")
     parsed = ParsedTransaction(type="expense", amount=amount, merchant=draft.merchant, confidence=1.0)
-    await _create_transaction(session, raw, parsed)
+    # Nominal dari pengguna: dua draf identik di menit yang sama adalah dua pembayaran sungguhan;
+    # pemrosesan ganda sudah dicegah oleh status needs_amount yang dikunci.
+    await _create_transaction(session, raw, parsed, dedup=False)
     raw.parse_status, raw.parse_error = ParseStatus.parsed, None
     await session.commit()

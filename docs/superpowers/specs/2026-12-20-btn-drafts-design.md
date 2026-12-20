@@ -63,7 +63,7 @@ Cocok bila sama, atau salah satunya awalan yang lain **pada batas kata**
 2. Ketemu → kandidat diubah menjadi transfer: `account_id` = akun BTN, `to_account_id` = akun kandidat,
    `raw_notification_id` = raw BTN, `counter_raw_notification_id` = raw kandidat, `category_id` None,
    `needs_review` False, nominal & waktu kandidat dipertahankan, merchant = merchant kandidat,
-   `dedup_hash` dihitung ulang untuk nilai baru. Raw BTN → `parsed`.
+   `dedup_hash` dikosongkan (hash ulang bisa bertabrakan bila ada dua pindahan identik dalam satu menit). Raw BTN → `parsed`.
 3. Tidak ketemu → raw BTN → `needs_amount`. Tidak ada transaksi.
 
 ### Uang masuk dari notifikasi dibuat (semua parser)
@@ -85,8 +85,8 @@ lama, tanpa toko) tidak berubah.
 raw harus `needs_amount` (selain itu 409). Membuat transaksi `expense` di akun BTN: merchant = nama
 draf, `occurred_at` = `posted_at`, `source=notification`, `raw_notification_id` = raw, kategori lewat
 `pick_category` seperti biasa, `needs_review` False, lalu `match_transfer` seperti transaksi notifikasi
-lain. Raw → `parsed`. Jalur ini memakai `_create_transaction` yang ada (dedup, snapshot) dengan nominal
-dari pengguna, bukan jalur insert baru.
+lain. Raw → `parsed`. Jalur ini memakai `_create_transaction` yang ada tanpa `dedup_hash` (dua draf identik di menit yang
+sama adalah dua pembayaran sungguhan), bukan jalur insert baru.
 
 `POST /raw-notifications/{id}/dismiss`: raw harus `needs_amount` (selain itu 409) → `ignored`.
 

@@ -100,6 +100,15 @@ async def test_complete_and_dismiss_require_needs_amount(client) -> None:
     assert (await client.post(f"{API}/raw-notifications/{missing}/dismiss")).status_code == 404
 
 
+async def test_complete_two_identical_drafts_same_minute_keeps_both(client) -> None:
+    await create_account(client, "BTN", package_name=BTN_PKG)
+    first = await btn_draft(client, "Payment SOTO MIE Successful", ms=1_763_700_000_000)
+    second = await btn_draft(client, "Payment SOTO MIE  Successful", ms=1_763_700_010_000)
+    for raw_id in (first, second):
+        assert (await client.post(f"{API}/raw-notifications/{raw_id}/amount", json={"amount": 15_000})).status_code == 200
+    assert (await client.get(f"{API}/transactions")).json()["total"] == 2
+
+
 async def test_complete_draft_pairs_by_amount_when_name_truncated(client) -> None:
     btn = await create_account(client, "BTN", package_name=BTN_PKG)
     jago = await create_account(client, "Jago", package_name=JAGO_PKG)

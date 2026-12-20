@@ -155,3 +155,13 @@ async def test_paired_dana_receipt_does_not_need_review(db_sessionmaker, account
 async def test_btn_without_account_fails(db_sessionmaker) -> None:
     _, st = await raw(db_sessionmaker, BTN, "Payment GEN MOTOR Successful")
     assert st == ParseStatus.failed
+
+
+async def test_identical_self_transfers_same_minute_all_pair(db_sessionmaker, accounts) -> None:
+    # QRIS dibatasi 10 jt: pindah 20 jt = dua transfer identik dalam menit yang sama.
+    for i in range(2):
+        at = T0 + timedelta(seconds=10 * i)
+        await raw(db_sessionmaker, BTN, "Payment Ryo Games Successful", at=at)
+        dana_id, st = await raw(db_sessionmaker, DANA, "Pembayaran Masuk", "Rp10.000.000 diterima di Ryo Games, Service.", at + timedelta(seconds=2))
+        assert st == ParseStatus.parsed
+    assert [(t.type, t.amount) for t in await txs(db_sessionmaker)] == [(TransactionType.transfer, 10_000_000)] * 2

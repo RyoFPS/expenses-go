@@ -14,7 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Account, RawNotification, Transaction
 from app.models.enums import ParseStatus, TransactionSource, TransactionType
 from app.parsers import AmountMissing, ParseError, get_parser
-from app.services.dedup import dedup_hash
 from app.services.transfer_matcher import WINDOW
 
 logger = logging.getLogger(__name__)
@@ -47,9 +46,9 @@ def _to_transfer(income: Transaction, raw: RawNotification, account: Account) ->
     income.type = TransactionType.transfer
     income.category_id = None
     income.needs_review = False
-    income.dedup_hash = dedup_hash(
-        account.id, TransactionType.transfer, income.amount, income.merchant, income.occurred_at
-    )
+    # Tak ada jalur insert yang menghasilkan hash (BTN, transfer); hash ulang hanya bisa bertabrakan
+    # saat ada dua pindahan identik dalam satu menit. Raw sudah terikat lewat raw/counter_raw.
+    income.dedup_hash = None
 
 
 async def pair_draft(
