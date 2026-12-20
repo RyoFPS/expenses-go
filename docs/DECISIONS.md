@@ -317,3 +317,10 @@ tidak ada cek duplikat terhadap transaksi manual (pengaman: tombol "Bukan transa
 `merchant` pengeluaran notifikasi di akun yang sama (nominal sama, belum ber-merchant, jam ±2 menit, terdekat) dan
 mencatat raw-nya di `counter_raw_notification_id`. Hint tidak pernah membuat transaksi; tanpa pasangan raw `ignored`
 dan akan dipakai bila pengeluarannya datang belakangan. Kategori, nominal, jam, dan dedup_hash tidak diubah.
+
+### D-048: Cocokkan saldo manual
+DANA tidak mengirim notifikasi pembayaran maupun saldo, jadi uang keluarnya tak tercatat dan alur rekonsiliasi
+(butuh snapshot notifikasi) tak pernah muncul. Setiap akun kini punya "Cocokkan saldo": pengguna mengetik saldo di
+app, disimpan sebagai `BalanceSnapshot` (tanpa raw, observed_at = sekarang), lalu `create_adjustment` membuat satu
+transaksi "Penyesuaian saldo" sebesar selisih (`POST /accounts/{id}/balance-check`, saldo >= 0). Rincian/kategori
+pembayaran yang tak tercatat sengaja tidak direkam.

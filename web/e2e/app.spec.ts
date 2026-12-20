@@ -256,7 +256,7 @@ test("akun: saldo tidak cocok -> buat transaksi penyesuaian", async ({ page }, i
   await expect(card.getByText("Saldo tidak cocok")).toBeVisible()
   await card.getByRole("button", { name: "Buat transaksi penyesuaian" }).click()
   await expect(page.getByText("Transaksi penyesuaian dibuat")).toBeVisible()
-  await expect(card.getByText(/Cocok dengan saldo notifikasi/)).toBeVisible()
+  await expect(card.getByText(/Cocok dengan saldo tercatat/)).toBeVisible()
   await expect(card).toContainText("90.000")
   await api.patch(`/accounts/${acc.id}`, { is_active: false }) // jangan ganggu test lain
 })
@@ -397,4 +397,22 @@ test("mobile: menu Lainnya (buka, navigasi, Esc, klik di luar)", async ({ page }
   await expect(page).toHaveURL(/\/laporan$/)
   await expect(page.getByRole("heading", { name: "Laporan" })).toBeVisible()
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
+})
+
+test("akun: cocokkan saldo manual", async ({ page }, info) => {
+  const name = `Cek ${info.project.name}`
+  const acc = await api.post<{ id: string }>("/accounts", { name, type: "ewallet", opening_balance: 100_000 })
+
+  await page.goto("/akun")
+  const card = page.getByRole("listitem").filter({ hasText: name })
+  await card.getByRole("button", { name: "Cocokkan saldo" }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toContainText("Rp 100.000")
+  await dialog.getByLabel(/Saldo di app/).fill("85000")
+  await dialog.getByRole("button", { name: "Cocokkan", exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText("Penyesuaian −Rp 15.000 dicatat")).toBeVisible()
+  await expect(card).toContainText("85.000")
+  await expect(card.getByText(/Cocok dengan saldo tercatat/)).toBeVisible()
+  await api.patch(`/accounts/${acc.id}`, { is_active: false }) // jangan ganggu test lain
 })

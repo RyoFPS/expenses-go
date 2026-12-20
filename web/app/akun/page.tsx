@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input"
 import { ACCOUNT_TYPE_LABEL, formatDateTime, formatRupiah, formatRupiahInput, parseRupiahInput } from "@/lib/format"
 import { cardGradient } from "@/lib/card-gradient"
 import { cn } from "@/lib/utils"
-import { useAccountBalance, useAccounts, useDeleteSavingGoal, useReconcile, useSaveAccount, useSaveSavingGoal, useSavingGoals } from "@/lib/queries"
+import { useAccountBalance, useAccounts, useBalanceCheck, useDeleteSavingGoal, useReconcile, useSaveAccount, useSaveSavingGoal, useSavingGoals } from "@/lib/queries"
 import type { Account, AccountType, SavingGoal } from "@/lib/types"
 
 export default function AccountsPage() {
@@ -27,13 +27,14 @@ export default function AccountsPage() {
   const goals = useSavingGoals()
   const [editing, setEditing] = React.useState<Account | "new" | null>(null)
   const [editingGoal, setEditingGoal] = React.useState<Account | null>(null)
+  const [checking, setChecking] = React.useState<Account | null>(null)
   const editingGoalData = goals.data?.find((goal) => goal.account_id === editingGoal?.id)
 
   return (
     <>
       <PageHeader
         title="Akun"
-        description="Saldo dihitung dari transaksi dan dicocokkan dengan saldo dari notifikasi bank."
+        description="Saldo dihitung dari transaksi dan dicocokkan dengan saldo dari notifikasi bank atau yang kamu cocokkan sendiri."
         actions={
           <Button onClick={() => setEditing("new")}>
             <PlusIcon data-icon="inline-start" /> Tambah akun
@@ -63,12 +64,14 @@ export default function AccountsPage() {
                 goalsReady={!goals.isLoading && !goals.isError}
                 onEdit={() => setEditing(a)}
                 onEditGoal={() => setEditingGoal(a)}
+                onCheckBalance={() => setChecking(a)}
               />
             </li>
           ))}
         </ul>
       )}
       <AccountDialog account={editing} onClose={() => setEditing(null)} />
+      <BalanceCheckDialog key={checking?.id ?? "closed"} account={checking} onClose={() => setChecking(null)} />
       <SavingGoalDialog
         key={`${editingGoal?.id ?? "closed"}:${editingGoalData?.id ?? "new"}`}
         account={editingGoal}
@@ -79,7 +82,7 @@ export default function AccountsPage() {
   )
 }
 
-function AccountCard({ account, goal, goalsReady, onEdit, onEditGoal }: { account: Account; goal?: SavingGoal; goalsReady: boolean; onEdit: () => void; onEditGoal: () => void }) {
+function AccountCard({ account, goal, goalsReady, onEdit, onEditGoal, onCheckBalance }: { account: Account; goal?: SavingGoal; goalsReady: boolean; onEdit: () => void; onEditGoal: () => void; onCheckBalance: () => void }) {
   const status = useAccountBalance(account.id)
   const reconcile = useReconcile()
   const diff = status.data?.diff ?? 0
@@ -124,9 +127,14 @@ function AccountCard({ account, goal, goalsReady, onEdit, onEditGoal }: { accoun
         </span>
       </button>
 
-      <Link href={`/transaksi?akun=${account.id}`} className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline">
-        Lihat transaksi
-      </Link>
+      <span className="flex items-center justify-between gap-3">
+        <Link href={`/transaksi?akun=${account.id}`} className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+          Lihat transaksi
+        </Link>
+        <Button type="button" size="sm" variant="outline" onClick={onCheckBalance}>
+          Cocokkan saldo
+        </Button>
+      </span>
 
         <Button
           type="button"
@@ -148,7 +156,7 @@ function AccountCard({ account, goal, goalsReady, onEdit, onEditGoal }: { accoun
 
         {snap && diff === 0 && (
           <p className="text-xs text-muted-foreground">
-            Cocok dengan saldo notifikasi {formatDateTime(snap.observed_at)}
+            Cocok dengan saldo tercatat {formatDateTime(snap.observed_at)}
           </p>
         )}
 
@@ -158,7 +166,7 @@ function AccountCard({ account, goal, goalsReady, onEdit, onEditGoal }: { accoun
               <WarningIcon weight="fill" className="size-4" aria-hidden /> Saldo tidak cocok
             </p>
             <p className="text-muted-foreground">
-              Notifikasi {formatDateTime(snap.observed_at)} mencatat {formatRupiah(snap.balance)}, hitungan{" "}
+              Saldo {formatDateTime(snap.observed_at)} tercatat {formatRupiah(snap.balance)}, hitungan{" "}
               {formatRupiah(status.data?.calculated_at_snapshot ?? 0)} (selisih {formatRupiah(diff, { sign: true })}).
             </p>
             <Button
@@ -177,6 +185,61 @@ function AccountCard({ account, goal, goalsReady, onEdit, onEditGoal }: { accoun
           </div>
         )}
     </div>
+  )
+}
+
+function BalanceCheckDialog({ account, onClose }: { account: Account | null; onClose: () => void }) {
+  const check = useBalanceCheck()
+  const [value, setValue] = React.useState("")
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!account) return
+    if (value === "") {
+      toast.error("Isi saldo yang terlihat di app")
+      return
+    }
+    check.mutate(
+      { id: account.id, balance: Number(value.replace(/\D/g, "")) }, // 0 boleh: parseRupiahInput menolaknya
+      {
+        onSuccess: ({ adjustment }) => {
+          if (!adjustment) toast.success("Saldo sudah cocok")
+          else {
+            const signed = adjustment.type === "expense" ? -adjustment.amount : adjustment.amount
+            toast.success(`Penyesuaian ${formatRupiah(signed, { sign: true })} dicatat`)
+          }
+          onClose()
+        },
+      }
+    )
+  }
+
+  return (
+    <Dialog open={account !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Cocokkan saldo {account?.name}</DialogTitle>
+          <DialogDescription>
+            Saldo menurut aplikasi ini: <span className="money font-medium text-foreground">{formatRupiah(account?.balance ?? 0)}</span>.
+            Selisihnya dicatat sebagai transaksi &quot;Penyesuaian saldo&quot;.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <Field>
+            <FieldLabel htmlFor="check-balance">Saldo di app {account?.name} sekarang (Rp)</FieldLabel>
+            <Input id="check-balance" inputMode="numeric" className="money h-10" value={value} onChange={(event) => setValue(formatRupiahInput(event.target.value))} required autoFocus />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Batal
+            </Button>
+            <Button type="submit" disabled={check.isPending}>
+              {check.isPending ? "Mencocokkan…" : "Cocokkan"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 

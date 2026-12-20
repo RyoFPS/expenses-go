@@ -340,6 +340,16 @@ export function useReconcile() {
   })
 }
 
+export function useBalanceCheck() {
+  const invalidate = useInvalidateMoney()
+  return useMutation({
+    mutationFn: ({ id, balance }: { id: string; balance: number }) =>
+      api<{ adjustment: Transaction | null }>(`/accounts/${id}/balance-check`, { method: "POST", body: { balance } }),
+    onSuccess: invalidate,
+    onError,
+  })
+}
+
 export interface CategoryInput {
   name: string
   type: CategoryType
