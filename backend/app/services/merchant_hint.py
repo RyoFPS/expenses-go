@@ -75,7 +75,7 @@ async def apply_pending_hint(session: AsyncSession, tx: Transaction) -> Transact
     for raw in raws:
         try:
             hint = parser.parse(raw.title, raw.text)
-        except ParseError:
+        except (ParseError, ValueError):  # raw lama tak valid tidak boleh menggagalkan pengeluaran ini
             continue
         if (
             isinstance(hint, MerchantHint)

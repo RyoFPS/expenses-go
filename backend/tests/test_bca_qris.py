@@ -107,3 +107,16 @@ async def test_qris_without_expense_is_ignored(db_sessionmaker, bca) -> None:
     assert st == ParseStatus.ignored
     [tx] = await all_tx(db_sessionmaker)
     assert tx.merchant is None
+
+
+async def test_broken_ignored_raw_does_not_block_expense(db_sessionmaker, bca) -> None:
+    # Raw yang di-ignore oleh parser lama dan kini tak valid (nominal 0) tidak boleh menggagalkan pengeluaran baru.
+    async with db_sessionmaker() as s:
+        s.add(RawNotification(
+            package_name=BCA, title="Pembayaran QRIS Berhasil", text=qris_text(amount="IDR 0.00"),
+            posted_at=QRIS_AT, content_hash="broken", parse_status=ParseStatus.ignored,
+        ))
+        await s.commit()
+    _, st = await expense(db_sessionmaker, QRIS_AT + timedelta(seconds=6))
+    assert st == ParseStatus.parsed
+    assert len(await all_tx(db_sessionmaker)) == 1
