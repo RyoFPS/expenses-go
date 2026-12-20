@@ -34,6 +34,7 @@ class MonthClose(BaseModel):
     month: str
     needs_review: int
     failed_notifications: int
+    needs_amount: int  # D-046: draf BTN yang menunggu nominal
     uncategorized: int
     reconciliation: list[ReconciliationStatus]
 

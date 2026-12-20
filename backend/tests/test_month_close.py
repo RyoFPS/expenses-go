@@ -34,7 +34,7 @@ async def test_month_close_uses_jakarta_bounds_and_current_state(client, db_sess
     response = await client.get(f"{API}/reports/month-close", params={"month": "2026-11"})
     assert response.status_code == 200, response.text
     assert response.json() == {
-        "month": "2026-11", "needs_review": 2, "failed_notifications": 2,
+        "month": "2026-11", "needs_review": 2, "failed_notifications": 2, "needs_amount": 0,
         "uncategorized": 2,
         "reconciliation": [{"account_id": account["id"], "name": "Bank", "observed_at": None, "diff": None}],
     }
@@ -75,3 +75,15 @@ async def test_month_close_reconciliation_is_latest_account_status(client, db_se
     await client.post(f"{API}/accounts/{account['id']}/reconcile")
     done = (await client.get(f"{API}/reports/month-close", params={"month": "2026-10"})).json()
     assert done["reconciliation"][0]["diff"] == 0
+
+
+async def test_month_close_counts_needs_amount(client, db_sessionmaker) -> None:
+    async with db_sessionmaker() as session:
+        session.add_all([
+            RawNotification(package_name="test", title="x", text="", posted_at=at,
+                            content_hash=f"draft-{at}", parse_status=ParseStatus.needs_amount)
+            for at in (datetime(2026, 11, 5, tzinfo=UTC), datetime(2026, 10, 5, tzinfo=UTC))
+        ])
+        await session.commit()
+    body = (await client.get(f"{API}/reports/month-close", params={"month": "2026-11"})).json()
+    assert body["needs_amount"] == 1

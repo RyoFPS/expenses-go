@@ -64,6 +64,11 @@ async def month_close(
             *raw_range, RawNotification.parse_status == ParseStatus.failed
         )
     )
+    needs_amount = await session.scalar(
+        select(func.count()).select_from(RawNotification).where(
+            *raw_range, RawNotification.parse_status == ParseStatus.needs_amount
+        )
+    )
     accounts = (await session.scalars(select(Account).order_by(Account.name))).all()
     reconciliation = []
     for account in accounts:
@@ -79,6 +84,7 @@ async def month_close(
         "month": month,
         "needs_review": needs_review,
         "failed_notifications": failed,
+        "needs_amount": needs_amount,
         "uncategorized": uncategorized,
         "reconciliation": reconciliation,
     }

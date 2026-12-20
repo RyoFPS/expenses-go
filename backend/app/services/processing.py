@@ -243,3 +243,15 @@ async def reparse_all(session: AsyncSession, status: ParseStatus) -> dict[str, i
         .group_by(RawNotification.parse_status)
     )
     return {s.value: n for s, n in counts.all()}
+
+
+async def complete_draft(session: AsyncSession, raw: RawNotification, amount: int) -> None:
+    """D-046: draf needs_amount + nominal dari pengguna -> pengeluaran lewat jalur notifikasi biasa."""
+    parser = get_parser(raw.package_name)
+    draft = parser.parse(raw.title, raw.text) if parser else None
+    if not isinstance(draft, AmountMissing):
+        raise ProcessingError("notifikasi ini bukan lagi draf tanpa nominal")
+    parsed = ParsedTransaction(type="expense", amount=amount, merchant=draft.merchant, confidence=1.0)
+    await _create_transaction(session, raw, parsed)
+    raw.parse_status, raw.parse_error = ParseStatus.parsed, None
+    await session.commit()

@@ -1,8 +1,10 @@
 import uuid
 from datetime import datetime
 
+from pydantic import Field, StrictInt
+
 from app.models.enums import ParseStatus
-from app.schemas.common import ORMModel
+from app.schemas.common import ORMModel, StrictInput
 
 
 class RawNotificationOut(ORMModel):
@@ -19,3 +21,7 @@ class RawNotificationOut(ORMModel):
 class ReparseAllResult(ORMModel):
     processed: int
     by_status: dict[ParseStatus, int]
+
+
+class DraftAmountIn(StrictInput):
+    amount: StrictInt = Field(gt=0)

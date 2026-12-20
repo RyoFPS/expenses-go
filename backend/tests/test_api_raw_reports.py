@@ -51,6 +51,70 @@ async def test_reparse_unknown_raw_is_404(client) -> None:
     assert resp.status_code == 404
 
 
+# --- draf BTN (D-046) ----------------------------------------------------------
+
+BTN_PKG = "id.co.btn.mobilebanking.android"
+JAGO_PKG = "com.jago.digitalBanking"
+
+
+async def btn_draft(client, title: str = "Payment GEN MOTOR Successful", ms: int = 1_763_700_000_000) -> str:
+    raw_id = await ingest(client, "", title=title, pkg=BTN_PKG, ms=ms)
+    raw = (await client.get(f"{API}/raw-notifications", params={"package_name": BTN_PKG})).json()["items"]
+    assert {r["id"]: r["parse_status"] for r in raw}[raw_id] == "needs_amount"
+    return raw_id
+
+
+async def test_complete_draft_creates_btn_expense(client) -> None:
+    btn = await create_account(client, "BTN", package_name=BTN_PKG)
+    raw_id = await btn_draft(client)
+    resp = await client.post(f"{API}/raw-notifications/{raw_id}/amount", json={"amount": 25_000})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["parse_status"] == "parsed"
+    [tx] = (await client.get(f"{API}/transactions")).json()["items"]
+    assert (tx["type"], tx["amount"], tx["account_id"], tx["merchant"], tx["needs_review"]) == (
+        "expense", 25_000, btn["id"], "GEN MOTOR", False
+    )
+    assert datetime.fromisoformat(tx["occurred_at"]) == datetime.fromtimestamp(1_763_700_000, UTC)
+
+
+async def test_dismiss_draft_ignores_it(client) -> None:
+    await create_account(client, "BTN", package_name=BTN_PKG)
+    raw_id = await btn_draft(client)
+    resp = await client.post(f"{API}/raw-notifications/{raw_id}/dismiss")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["parse_status"] == "ignored"
+    assert (await client.get(f"{API}/transactions")).json()["total"] == 0
+
+
+async def test_complete_and_dismiss_require_needs_amount(client) -> None:
+    await create_account(client, "BTN", package_name=BTN_PKG)
+    raw_id = await btn_draft(client)
+    assert (await client.post(f"{API}/raw-notifications/{raw_id}/amount", json={"amount": 0})).status_code == 422
+    assert (await client.post(f"{API}/raw-notifications/{raw_id}/amount", json={"amount": 1})).status_code == 200
+    assert (await client.post(f"{API}/raw-notifications/{raw_id}/amount", json={"amount": 1})).status_code == 409
+    assert (await client.post(f"{API}/raw-notifications/{raw_id}/dismiss")).status_code == 409
+    ignored = await ingest(client, "promo", title="Info", pkg="com.lain")
+    assert (await client.post(f"{API}/raw-notifications/{ignored}/dismiss")).status_code == 409
+    missing = "00000000-0000-0000-0000-000000000000"
+    assert (await client.post(f"{API}/raw-notifications/{missing}/amount", json={"amount": 1})).status_code == 404
+    assert (await client.post(f"{API}/raw-notifications/{missing}/dismiss")).status_code == 404
+
+
+async def test_complete_draft_pairs_by_amount_when_name_truncated(client) -> None:
+    btn = await create_account(client, "BTN", package_name=BTN_PKG)
+    jago = await create_account(client, "Jago", package_name=JAGO_PKG)
+    raw_id = await btn_draft(client, "Transfer Antar Bank Ke BUDI CON  ...")
+    await ingest(
+        client, "BUDI CONTOH has sent Rp100.000 to you. Need help? Contact Tanya Jago at 1500 746.",
+        title="Jago", pkg=JAGO_PKG, ms=1_763_700_001_000,
+    )
+    assert (await client.post(f"{API}/raw-notifications/{raw_id}/amount", json={"amount": 100_000})).status_code == 200
+    [tx] = (await client.get(f"{API}/transactions")).json()["items"]
+    assert (tx["type"], tx["amount"], tx["account_id"], tx["to_account_id"]) == (
+        "transfer", 100_000, btn["id"], jago["id"]
+    )
+
+
 # --- reports ------------------------------------------------------------------
 
 
