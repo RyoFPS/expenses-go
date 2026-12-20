@@ -5,9 +5,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import SessionDep, conflict, get_or_404
-from app.models import Account
+from app.core.timeutil import now_utc
+from app.models import Account, BalanceSnapshot
 from app.schemas.account import (
     AccountBalance,
+    BalanceCheckIn,
+    BalanceCheckOut,
     AccountCreate,
     AccountOut,
     AccountUpdate,
@@ -89,3 +92,23 @@ async def reconcile_account(account_id: uuid.UUID, session: SessionDep):
     await session.commit()
     await session.refresh(tx)
     return tx
+
+
+@router.post(
+    "/{account_id}/balance-check",
+    response_model=BalanceCheckOut,
+    summary="Cocokkan saldo manual",
+    description=(
+        "Menyimpan saldo yang diketik pengguna sebagai snapshot saat ini, lalu membuat transaksi "
+        "'Penyesuaian saldo' sebesar selisihnya. adjustment null bila saldo sudah cocok."
+    ),
+)
+async def check_balance(account_id: uuid.UUID, body: BalanceCheckIn, session: SessionDep) -> dict:
+    await get_or_404(session, Account, account_id, "Akun")
+    session.add(BalanceSnapshot(account_id=account_id, balance=body.balance, observed_at=now_utc()))
+    await session.flush()
+    tx = await create_adjustment(session, account_id)
+    await session.commit()
+    if tx is not None:
+        await session.refresh(tx)
+    return {"adjustment": tx}

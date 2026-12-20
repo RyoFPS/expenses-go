@@ -6,6 +6,7 @@ from pydantic import Field, StrictBool, StrictInt, model_validator
 
 from app.models.enums import AccountType
 from app.schemas.common import ORMModel, StrictInput
+from app.schemas.transaction import TransactionOut
 
 Name = Annotated[str, Field(min_length=1, max_length=100)]
 PackageName = Annotated[str, Field(min_length=1, max_length=255, pattern=r"^[A-Za-z0-9_.]+$")]
@@ -60,3 +61,11 @@ class AccountBalance(ORMModel):
         description="Saldo terhitung per waktu snapshot terakhir (dasar perhitungan diff)"
     )
     diff: int | None = Field(description="last_snapshot.balance - calculated_at_snapshot; null jika belum ada snapshot")
+
+
+class BalanceCheckIn(StrictInput):
+    balance: StrictInt = Field(ge=0, description="Saldo yang terlihat di app bank/e-wallet saat ini")
+
+
+class BalanceCheckOut(ORMModel):
+    adjustment: TransactionOut | None = Field(description="Transaksi penyesuaian; null bila saldo sudah cocok")

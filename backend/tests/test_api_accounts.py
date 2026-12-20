@@ -165,3 +165,69 @@ async def test_reconcile_creates_adjustment(client, db_sessionmaker, snapshot_ba
 async def test_reconcile_without_snapshot_is_409(client) -> None:
     acc = await create_account(client, "Bank")
     assert (await client.post(f"{API}/accounts/{acc['id']}/reconcile")).status_code == 409
+
+
+async def _check(client, acc: dict, body) -> "httpx.Response":
+    return await client.post(f"{API}/accounts/{acc['id']}/balance-check", json=body)
+
+
+async def _tx_count(client, acc: dict) -> int:
+    return (await client.get(f"{API}/transactions", params={"account_id": acc["id"]})).json()["total"]
+
+
+@pytest.mark.parametrize("real_balance,exp_type", [(85_000, "expense"), (95_000, "income")])
+async def test_balance_check_creates_adjustment(client, real_balance, exp_type) -> None:
+    acc = await create_account(client, "DANA", type="ewallet", opening_balance=100_000)
+    await create_tx(client, acc, "expense", 10_000, occurred_at=T0)
+
+    resp = await _check(client, acc, {"balance": real_balance})
+    assert resp.status_code == 200, resp.text
+    adj = resp.json()["adjustment"]
+    assert (adj["type"], adj["amount"], adj["source"]) == (exp_type, abs(real_balance - 90_000), "manual")
+    cats = {c["id"]: c["name"] for c in (await client.get(f"{API}/categories")).json()}
+    assert cats[adj["category_id"]] == "Penyesuaian saldo"
+
+    after = await balance(client, acc)
+    assert (after["calculated"], after["diff"], after["last_snapshot"]["balance"]) == (real_balance, 0, real_balance)
+
+
+async def test_balance_check_matching_creates_nothing(client) -> None:
+    acc = await create_account(client, "DANA", type="ewallet", opening_balance=100_000)
+    await create_tx(client, acc, "expense", 10_000, occurred_at=T0)
+
+    resp = await _check(client, acc, {"balance": 90_000})
+    assert resp.status_code == 200 and resp.json() == {"adjustment": None}
+    assert await _tx_count(client, acc) == 1
+    after = await balance(client, acc)
+    assert after["last_snapshot"]["balance"] == 90_000 and after["diff"] == 0
+
+
+async def test_balance_check_zero_then_repeat(client) -> None:
+    acc = await create_account(client, "DANA", type="ewallet", opening_balance=100_000)
+    await create_tx(client, acc, "expense", 10_000, occurred_at=T0)
+
+    adj = (await _check(client, acc, {"balance": 0})).json()["adjustment"]
+    assert (adj["type"], adj["amount"]) == ("expense", 90_000)
+    assert (await _check(client, acc, {"balance": 0})).json() == {"adjustment": None}
+    assert await _tx_count(client, acc) == 2
+
+
+async def test_balance_check_replaces_stale_notification_snapshot(client, db_sessionmaker) -> None:
+    acc = await create_account(client, "BCA", opening_balance=100_000)
+    await create_tx(client, acc, "expense", 10_000, occurred_at=T0)
+    await _snapshot(db_sessionmaker, acc, 50_000, T0 + timedelta(minutes=5))
+    assert (await balance(client, acc))["diff"] == -40_000
+
+    assert (await _check(client, acc, {"balance": 90_000})).json() == {"adjustment": None}
+    assert (await balance(client, acc))["diff"] == 0
+
+
+@pytest.mark.parametrize("body", [{"balance": -1}, {"balance": "1000"}, {"balance": 1.5}, {}])
+async def test_balance_check_rejects_invalid_input(client, body) -> None:
+    acc = await create_account(client, "DANA", type="ewallet")
+    assert (await _check(client, acc, body)).status_code == 422
+    assert (await balance(client, acc))["last_snapshot"] is None
+
+
+async def test_balance_check_unknown_account_is_404(client) -> None:
+    assert (await _check(client, {"id": str(uuid.uuid4())}, {"balance": 0})).status_code == 404
