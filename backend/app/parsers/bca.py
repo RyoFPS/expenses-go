@@ -14,9 +14,11 @@ Notifikasi berjudul lain dianggap non-transaksi (ignored). Judul "Catatan Finans
 """
 
 import re
+from datetime import datetime
 
+from app.core.timeutil import JAKARTA
 from app.parsers.amount import parse_amount
-from app.parsers.base import ParsedTransaction, ParseError
+from app.parsers.base import MerchantHint, ParsedTransaction, ParseError
 
 TITLE = "Catatan Finansial"
 _AMOUNT = r"(?P<amount>IDR\s*[\d.,]+)"
@@ -32,6 +34,32 @@ _EXPENSE_CANCELLED = re.compile(
     re.DOTALL,
 )
 _CANCEL_WORD = re.compile(r"\bdibatalkan\b", re.IGNORECASE)
+# D-047: hanya merchant QRIS tertentu; prefix "IDR" bisa ganda ("IDR IDR 27,000.00").
+QRIS_TITLE = "Pembayaran QRIS Berhasil"
+_QRIS = re.compile(
+    r"Transaksi\s+pembayaran\s+QRIS\s+di\s+(?P<merchant>.+?)\s+sebesar\s+(?:IDR\s+)?(?P<amount>IDR\s*[\d.,]+)"
+    r"\s+pada\s+(?P<day>\d{1,2})\s+(?P<month>[A-Za-z]+)\s+(?P<year>\d{4})\s+(?P<time>\d{2}:\d{2}:\d{2})"
+    r"\s+telah\s+berhasil\s+diproses\.",
+    re.DOTALL,
+)
+_MONTHS = {
+    m: i
+    for i, m in enumerate(
+        ("januari", "februari", "maret", "april", "mei", "juni", "juli",
+         "agustus", "september", "oktober", "november", "desember"),
+        start=1,
+    )
+}
+
+
+def _qris(body: str) -> MerchantHint:
+    m = _QRIS.fullmatch(body)
+    month = _MONTHS.get(m.group("month").casefold()) if m else None
+    if m is None or month is None:
+        raise ParseError("format 'Pembayaran QRIS Berhasil' myBCA tidak dikenali")
+    hh, mm, ss = map(int, m.group("time").split(":"))
+    at = datetime(int(m.group("year")), month, int(m.group("day")), hh, mm, ss, tzinfo=JAKARTA)
+    return MerchantHint(merchant=_clean(m.group("merchant")), amount=parse_amount(m.group("amount")).rupiah, occurred_at=at)
 
 
 def _clean(s: str | None) -> str | None:
@@ -41,7 +69,9 @@ def _clean(s: str | None) -> str | None:
 class BcaParser:
     package_names = {"com.bca.mybca.omni.android"}
 
-    def parse(self, title: str, text: str) -> ParsedTransaction | None:
+    def parse(self, title: str, text: str) -> ParsedTransaction | MerchantHint | None:
+        if title.strip() == QRIS_TITLE:
+            return _qris(text.strip())
         if title.strip() != TITLE:
             return None
 

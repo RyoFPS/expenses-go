@@ -1,0 +1,13 @@
+{
+  "provenance": "Raw notification myBCA 2026-12-16 20:20:46 WIB beserta Catatan Finansial-nya (20:20:16), verbatim.",
+  "qris": {
+    "package_name": "com.bca.mybca.omni.android",
+    "title": "Pembayaran QRIS Berhasil",
+    "text": "Transaksi pembayaran QRIS di SPBU 34.169.34 CIKARETQ sebesar IDR IDR 27,000.00 pada 16 Desember 2026 20:20:10 telah berhasil diproses."
+  },
+  "expense": {
+    "package_name": "com.bca.mybca.omni.android",
+    "title": "Catatan Finansial",
+    "text": "Pengeluaran sebesar IDR 27,000.00 di kategori Transportasi."
+  }
+}

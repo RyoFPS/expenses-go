@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal, Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 
 class ParsedTransaction(BaseModel):
@@ -29,6 +29,14 @@ class AmountMissing(BaseModel):
     merchant: str = Field(min_length=1)
 
 
+class MerchantHint(BaseModel):
+    """D-047: notifikasi yang hanya menambah merchant ke pengeluaran yang sudah tercatat (QRIS myBCA)."""
+
+    merchant: str = Field(min_length=1)
+    amount: int = Field(gt=0)
+    occurred_at: AwareDatetime
+
+
 class ParseError(Exception):
     """Notifikasi tampak seperti transaksi tetapi formatnya tidak dikenali -> parse_status=failed."""
 
@@ -36,6 +44,6 @@ class ParseError(Exception):
 class Parser(Protocol):
     package_names: set[str]
 
-    def parse(self, title: str, text: str) -> ParsedTransaction | AmountMissing | None:
+    def parse(self, title: str, text: str) -> ParsedTransaction | AmountMissing | MerchantHint | None:
         """Kembalikan None untuk notifikasi non-transaksi (promo, OTP, info)."""
         ...

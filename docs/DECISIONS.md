@@ -310,3 +310,10 @@ batas kata), apa pun urutan kedatangannya. Transfer itu memakai nominal/waktu/me
 BTN, `needs_review` False. Penerimaan QRIS DANA ke toko yang tetap tanpa pasangan ditandai needs_review.
 `match_transfer` kini mengambil `needs_review` dari sisi keluar saja. Biaya admin tidak dicatat otomatis;
 tidak ada cek duplikat terhadap transaksi manual (pengaman: tombol "Bukan transaksi").
+
+### D-047: Nama toko dari notifikasi QRIS myBCA
+"Catatan Finansial" pengeluaran tidak memuat merchant. Untuk sebagian merchant QRIS myBCA juga mengirim
+"Pembayaran QRIS Berhasil" (nama toko, nominal, jam WIB). Parser mengembalikan `MerchantHint`; hint hanya mengisi
+`merchant` pengeluaran notifikasi di akun yang sama (nominal sama, belum ber-merchant, jam ±2 menit, terdekat) dan
+mencatat raw-nya di `counter_raw_notification_id`. Hint tidak pernah membuat transaksi; tanpa pasangan raw `ignored`
+dan akan dipakai bila pengeluarannya datang belakangan. Kategori, nominal, jam, dan dedup_hash tidak diubah.
