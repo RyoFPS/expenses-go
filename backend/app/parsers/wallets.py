@@ -18,6 +18,11 @@ _GOPAY_SALDO_PAYMENT = re.compile(
 )
 # "diterima DANA Bisnis." (lama) atau "diterima di <nama toko QRIS>." (sejak 2026-12)
 _DANA_RECEIPT = re.compile(r"(?P<amount>Rp\s*[\d.,]+)\s+diterima\s+(?:DANA\s+Bisnis|di\s+(?P<store>\S.*?))\.")
+# Top up saldo DANA dari app bank, mis. "... dari Bale by BTN. Lihat detailnya di sini!"
+_DANA_TOPUP = re.compile(
+    r"Berhasil\s+top\s+up\s+saldo\s+(?P<amount>Rp\s*[\d.,]+)\s+dari\s+\S.*?\.(?:\s+Lihat\s+detailnya\s+di\s+sini!)?",
+    re.DOTALL,
+)
 _JAGO_PAYMENT = re.compile(
     r"You\s+have\s+paid\s+(?P<amount>Rp\s*[\d.,]+)\s+to\s+(?P<merchant>.+?)\.\s+"
     r"Need\s+help\?\s+Contact\s+Tanya\s+Jago\s+at\s+1500\s+746\.",
@@ -74,6 +79,12 @@ class DanaParser:
     package_names = {"id.dana"}
 
     def parse(self, title: str, text: str) -> ParsedTransaction | None:
+        if title.strip() == "DANA":  # judul ini juga dipakai promo/info -> selain top up diabaikan
+            topup = _DANA_TOPUP.fullmatch(text.strip())
+            if topup is None:
+                return None
+            amount = parse_amount(topup.group("amount"))
+            return ParsedTransaction(type="income", amount=amount.rupiah, confidence=0.95 if amount.exact else 0.5)
         if title.strip() != "Pembayaran Masuk":
             return None
         match = _DANA_RECEIPT.fullmatch(text.strip())

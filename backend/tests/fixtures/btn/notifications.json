@@ -32,5 +32,17 @@
     "title": "Top up berhasil",
     "text": "Top up Rp300.000 via BTN Internet Banking App udah masuk.",
     "provenance": "Raw notification 2026-12-20 14:43:49 WIB, verbatim."
+  },
+  "purchase_dana": {
+    "package_name": "id.co.btn.mobilebanking.android",
+    "title": "Pembelian Dana Berhasil",
+    "text": "",
+    "provenance": "Raw notification 2026-12-20 16:25:11 WIB (top up DANA dari BTN), verbatim."
+  },
+  "dana_topup_from_btn": {
+    "package_name": "id.dana",
+    "title": "DANA",
+    "text": "Berhasil top up saldo Rp360.000 dari Bale by BTN. Lihat detailnya di sini!",
+    "provenance": "Raw notification 2026-12-20 16:25:17 WIB, verbatim."
   }
 }

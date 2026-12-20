@@ -19,6 +19,7 @@ SAMPLES = json.loads(
         ("transfer_truncated", "BUDI CONTOH"),
         ("transfer_bank", "ALEK CONTOH"),
         ("purchase_gopay", "GoPay"),
+        ("purchase_dana", "Dana"),
     ],
 )
 def test_btn_transaction_titles_need_amount(key, name) -> None:
@@ -48,3 +49,13 @@ def test_gopay_topup_from_bank_app_is_income() -> None:
 )
 def test_btn_other_titles_ignored(title) -> None:
     assert BtnParser().parse(title, "promo") is None
+
+
+def test_dana_topup_from_bank_app_is_income() -> None:
+    s = SAMPLES["dana_topup_from_btn"]
+    result = get_parser(s["package_name"]).parse(s["title"], s["text"])
+    assert (result.type, result.amount, result.merchant) == ("income", 360_000, None)
+
+
+def test_dana_other_notice_ignored() -> None:
+    assert get_parser("id.dana").parse("DANA", "Ada promo cashback buat kamu. Cek sekarang!") is None

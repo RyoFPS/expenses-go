@@ -179,3 +179,16 @@ async def test_btn_purchase_gopay_pairs_by_account_name(db_sessionmaker, account
     assert (tx.type, tx.amount, tx.account_id, tx.to_account_id, tx.needs_review) == (
         TransactionType.transfer, 300_000, accounts["BTN"].id, accounts["Gopay"].id, False
     )
+
+
+async def test_btn_purchase_dana_pairs_with_dana_topup(db_sessionmaker, accounts) -> None:
+    await raw(db_sessionmaker, BTN, "Pembelian Dana Berhasil")
+    _, st = await raw(
+        db_sessionmaker, DANA, "DANA", "Berhasil top up saldo Rp360.000 dari Bale by BTN. Lihat detailnya di sini!",
+        T0 + timedelta(seconds=6),
+    )
+    assert st == ParseStatus.parsed
+    [tx] = await txs(db_sessionmaker)
+    assert (tx.type, tx.amount, tx.account_id, tx.to_account_id, tx.needs_review) == (
+        TransactionType.transfer, 360_000, accounts["BTN"].id, accounts["DANA"].id, False
+    )
