@@ -19,9 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Account, BalanceSnapshot, RawNotification, Transaction
 from app.models.enums import AccountType, ParseStatus, TransactionSource, TransactionType
-from app.parsers import ParsedTransaction, ParseError, get_parser
+from app.parsers import AmountMissing, ParsedTransaction, ParseError, get_parser
 from app.services.categorize import pick_category
 from app.services.dedup import dedup_hash
+from app.services.draft_matcher import pair_draft, pair_income
 from app.services.transfer_matcher import match_transfer
 
 logger = logging.getLogger(__name__)
@@ -163,7 +164,12 @@ async def _create_transaction(
     tx = await session.get(Transaction, tx_id)
     assert tx is not None
     await session.flush()
-    return await match_transfer(session, tx) or tx
+    tx = await match_transfer(session, tx) or tx
+    if tx.type == TransactionType.income:
+        tx = await pair_income(session, tx) or tx
+    if tx.type == TransactionType.income and parsed.review_if_unpaired:
+        tx.needs_review = True
+    return tx
 
 
 async def process_raw(session: AsyncSession, raw: RawNotification) -> ParseStatus:
@@ -182,6 +188,10 @@ async def process_raw(session: AsyncSession, raw: RawNotification) -> ParseStatu
             parsed = parser.parse(raw.title, raw.text)
             if parsed is None:
                 status, error = ParseStatus.ignored, None
+            elif isinstance(parsed, AmountMissing):
+                account = await _account_for(session, raw.package_name)
+                paired = await pair_draft(session, raw, parsed.merchant, account)
+                status, error = (ParseStatus.parsed if paired else ParseStatus.needs_amount), None
             else:
                 await _create_transaction(session, raw, parsed)
                 status, error = ParseStatus.parsed, None

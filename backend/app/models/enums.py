@@ -20,6 +20,7 @@ class ParseStatus(enum.StrEnum):
     parsed = "parsed"
     ignored = "ignored"
     failed = "failed"
+    needs_amount = "needs_amount"  # D-046: draf tanpa nominal (BTN)
 
 
 class TransactionType(enum.StrEnum):

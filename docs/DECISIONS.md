@@ -300,3 +300,13 @@ adalah Main Pocket. Notifikasi "RpX has been moved from your A Pocket to your B 
 antara akun-akun itu (nama dicocokkan tanpa beda huruf besar/kecil, hanya akun aktif). Pocket tanpa akun
 aktif dihitung ke akun Main Pocket; bila asal dan tujuan jatuh ke akun yang sama, raw ditandai `ignored`.
 Pindah pocket tidak pernah dicatat sebagai pemasukan/pengeluaran karena uangnya tidak keluar dari Jago.
+
+### D-046: Draf BTN tanpa nominal
+Notifikasi bale by BTN hanya berupa judul (`Payment <toko> Successful`, `Transfer Antar Bank Ke <nama> …`).
+Parser mengembalikan `AmountMissing`; raw diberi `parse_status = needs_amount` (draf, bukan transaksi) dan
+tampil di tab Review "Isi nominal", atau langsung menjadi transfer bila ada income notifikasi di akun lain
+dalam 2 menit yang merchant-nya cocok nama draf (huruf kecil, tanda baca diabaikan, sama atau awalan pada
+batas kata), apa pun urutan kedatangannya. Transfer itu memakai nominal/waktu/merchant income, akun asal
+BTN, `needs_review` False. Penerimaan QRIS DANA ke toko yang tetap tanpa pasangan ditandai needs_review.
+`match_transfer` kini mengambil `needs_review` dari sisi keluar saja. Biaya admin tidak dicatat otomatis;
+tidak ada cek duplikat terhadap transaksi manual (pengaman: tombol "Bukan transaksi").

@@ -48,7 +48,7 @@ async def match_transfer(session: AsyncSession, tx: Transaction) -> Transaction 
     out_tx.type = TransactionType.transfer
     out_tx.to_account_id = in_tx.account_id
     out_tx.category_id = None
-    out_tx.needs_review = out_tx.needs_review or in_tx.needs_review
+    # D-046: needs_review dari sisi keluar saja; nominal sisi masuk sudah dikonfirmasi sisi keluar.
     out_tx.counter_raw_notification_id = in_tx.raw_notification_id
     if not out_tx.merchant:
         out_tx.merchant = in_tx.merchant
