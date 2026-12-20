@@ -7,6 +7,7 @@ const empty: MonthClose = {
   month: "2026-11",
   needs_review: 0,
   failed_notifications: 0,
+  needs_amount: 0,
   uncategorized: 0,
   reconciliation: [],
 }
@@ -30,4 +31,8 @@ it("tidak menyatakan siap saat akun belum punya snapshot", () => {
   expect(
     monthCloseStatus({ ...empty, needs_review: 1, reconciliation: [account] })
   ).toBe("pending")
+})
+
+it("draf BTN yang menunggu nominal menahan status siap", () => {
+  expect(monthCloseStatus({ ...empty, needs_amount: 1 })).toBe("pending")
 })

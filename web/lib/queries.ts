@@ -205,6 +205,14 @@ export const useRawNotifications = (status: ParseStatus, dateFrom?: string, date
     }),
   })
 
+/** Jumlah draf BTN yang menunggu nominal (badge Review). */
+export const useNeedsAmountCount = () =>
+  useQuery({
+    queryKey: [...keys.raw("needs_amount"), "count"],
+    queryFn: () => api<Page<RawNotification>>("/raw-notifications", { query: { parse_status: "needs_amount", page_size: 1 } }),
+    select: (p) => p.total,
+  })
+
 // --- mutations ----------------------------------------------------------------
 
 function onError(err: unknown) {
@@ -279,6 +287,25 @@ export function useReparseAll() {
         method: "POST",
         query: { parse_status: status },
       }),
+    onSuccess: invalidate,
+    onError,
+  })
+}
+
+export function useCompleteDraft() {
+  const invalidate = useInvalidateMoney()
+  return useMutation({
+    mutationFn: ({ id, amount }: { id: string; amount: number }) =>
+      api<RawNotification>(`/raw-notifications/${id}/amount`, { method: "POST", body: { amount } }),
+    onSuccess: invalidate,
+    onError,
+  })
+}
+
+export function useDismissDraft() {
+  const invalidate = useInvalidateMoney()
+  return useMutation({
+    mutationFn: (id: string) => api<RawNotification>(`/raw-notifications/${id}/dismiss`, { method: "POST" }),
     onSuccess: invalidate,
     onError,
   })

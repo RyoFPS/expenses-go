@@ -4,7 +4,7 @@ export type AccountType = "bank" | "ewallet" | "cash"
 export type TxType = "income" | "expense" | "transfer"
 export type TxSource = "notification" | "manual" | "import"
 export type CategoryType = "income" | "expense" | "transfer"
-export type ParseStatus = "pending" | "parsed" | "ignored" | "failed"
+export type ParseStatus = "pending" | "parsed" | "ignored" | "failed" | "needs_amount"
 export type RuleMatchType = "merchant_contains" | "regex"
 
 export interface Account {
@@ -122,6 +122,7 @@ export interface MonthClose {
   month: string
   needs_review: number
   failed_notifications: number
+  needs_amount: number
   uncategorized: number
   reconciliation: { account_id: string; name: string; observed_at: string | null; diff: number | null }[]
 }

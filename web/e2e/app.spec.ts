@@ -6,6 +6,7 @@ type Tx = { id: string; amount: number; type: string; source: string; account_id
 type Page_<T> = { items: T[]; total: number }
 
 const BCA_PKG = "com.bca.mybca.omni.android"
+const BTN_PKG = "id.co.btn.mobilebanking.android"
 const PAGES = ["/", "/transaksi", "/akun", "/review", "/kategori", "/laporan"] as const
 /** "1.056.501" dari angka, untuk dicocokkan dengan teks Rp di halaman (spasi/minus Unicode diabaikan). */
 const digits = (n: number) => Math.abs(n).toLocaleString("id-ID")
@@ -209,7 +210,7 @@ test("review: tandai transaksi perlu review & lihat notifikasi gagal", async ({ 
   // Notifikasi BCA dengan sen != 0 -> needs_review (unik per project).
   const cents = info.project.name === "desktop" ? 25 : 75
   await api.ingest({ package_name: BCA_PKG, title: "Catatan Finansial", text: `Pengeluaran sebesar IDR 4,321.${cents} di kategori Makanan.`, posted_at: Date.now() - 5 * 60_000 })
-  await page.goto("/review")
+  await page.goto("/review?tab=review")
   // Sen dibulatkan half-up oleh backend: .25 -> 4.321, .75 -> 4.322
   const card = page.getByRole("listitem").filter({ hasText: cents >= 50 ? "4.322" : "4.321" })
   await expect(card).toBeVisible()
@@ -222,6 +223,27 @@ test("review: tandai transaksi perlu review & lihat notifikasi gagal", async ({ 
   await expect(page.getByText(/tidak dikenali/)).toBeVisible()
   await page.getByRole("button", { name: "Parse ulang", exact: true }).click()
   await expect(page.getByText("Masih gagal")).toBeVisible()
+})
+
+test("review: isi nominal draf BTN", async ({ page }, info) => {
+  const name = `WARUNG E2E ${info.project.name.toUpperCase()}`
+  for (const [title, minutesAgo] of [[`Payment ${name} Successful`, 6], [`Payment ${name} DUA Successful`, 5]] as const)
+    await api.ingest({ package_name: BTN_PKG, title, text: "", posted_at: Date.now() - minutesAgo * 60_000 })
+
+  await page.goto("/review")
+  await expect(page.getByRole("tab", { name: /Isi nominal/ })).toHaveAttribute("aria-selected", "true")
+  const first = page.getByRole("listitem").filter({ hasText: `Payment ${name} Successful` })
+  await first.getByLabel("Nominal").fill("12345")
+  await first.getByRole("button", { name: "Simpan" }).click()
+  await expect(page.getByText(/Rp\s?12\.345 tersimpan/)).toBeVisible()
+  await expect(first).toHaveCount(0)
+  const saved = await api.get<Page_<Tx>>(`/transactions?q=${encodeURIComponent(name)}`)
+  expect(saved.items.map((t) => [t.type, t.amount])).toEqual([["expense", 12_345]])
+
+  const second = page.getByRole("listitem").filter({ hasText: `${name} DUA` })
+  await second.getByRole("button", { name: "Bukan transaksi" }).click()
+  await expect(second).toHaveCount(0)
+  expect((await api.get<Page_<Tx>>(`/transactions?q=${encodeURIComponent(name)}`)).total).toBe(1)
 })
 
 test("akun: saldo tidak cocok -> buat transaksi penyesuaian", async ({ page }, info) => {

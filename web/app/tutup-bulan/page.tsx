@@ -157,6 +157,11 @@ export default function MonthClosePage() {
                 href={reviewLink("review")}
               />
               <ChecklistCard
+                title="Notifikasi menunggu nominal"
+                count={close.data.needs_amount}
+                href={reviewLink("amount")}
+              />
+              <ChecklistCard
                 title="Notifikasi gagal dibaca"
                 count={close.data.failed_notifications}
                 href={reviewLink("failed")}

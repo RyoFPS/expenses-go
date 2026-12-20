@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowClockwiseIcon, CheckCircleIcon, CheckIcon, SealCheckIcon } from "@phosphor-icons/react"
+import { ArrowClockwiseIcon, CheckCircleIcon, CheckIcon, SealCheckIcon, TrashIcon } from "@phosphor-icons/react"
 import { useSearchParams } from "next/navigation"
 import * as React from "react"
 import { toast } from "@/lib/toast"
@@ -11,9 +11,12 @@ import { TransactionRow } from "@/components/transaction-row"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { formatDateTime, formatMonth, monthEnd } from "@/lib/format"
+import { formatDateTime, formatMonth, formatRupiah, formatRupiahInput, monthEnd, parseRupiahInput } from "@/lib/format"
 import {
+  useCompleteDraft,
+  useDismissDraft,
   useMarkReviewed,
   useRawNotifications,
   useReparse,
@@ -21,6 +24,7 @@ import {
   useTransactions,
   useUpdateTransaction,
 } from "@/lib/queries"
+import type { RawNotification } from "@/lib/types"
 
 export default function ReviewPage() {
   return <React.Suspense fallback={<ListSkeleton />}><Review /></React.Suspense>
@@ -33,14 +37,20 @@ function Review() {
   const dateTo = month ? monthEnd(month) : undefined
   const [reviewPage, setReviewPage] = React.useState(1)
   const [failedPage, setFailedPage] = React.useState(1)
+  const [draftPage, setDraftPage] = React.useState(1)
+  const tab = params.get("tab")
   const review = useTransactions({ needs_review: true, date_from: dateFrom, date_to: dateTo, page: reviewPage, page_size: 100 })
   const failed = useRawNotifications("failed", dateFrom, dateTo, failedPage)
+  const drafts = useRawNotifications("needs_amount", dateFrom, dateTo, draftPage)
 
   return (
     <>
       <PageHeader title="Review" description={month ? `Pekerjaan ${formatMonth(month)}` : "Transaksi yang perlu dicek dan notifikasi yang gagal dibaca parser."} />
-      <Tabs defaultValue={params.get("tab") === "failed" ? "failed" : "review"}>
+      <Tabs defaultValue={tab === "failed" || tab === "review" ? tab : "amount"}>
         <TabsList>
+          <TabsTrigger value="amount">
+            Isi nominal {!!drafts.data?.total && <Badge variant="secondary">{drafts.data.total}</Badge>}
+          </TabsTrigger>
           <TabsTrigger value="review">
             Perlu dicek {!!review.data?.total && <Badge variant="secondary">{review.data.total}</Badge>}
           </TabsTrigger>
@@ -48,6 +58,10 @@ function Review() {
             Gagal dibaca {!!failed.data?.total && <Badge variant="secondary">{failed.data.total}</Badge>}
           </TabsTrigger>
         </TabsList>
+        <TabsContent value="amount" className="mt-4">
+          <Drafts query={drafts} />
+          <Pager total={drafts.data?.total ?? 0} page={draftPage} onChange={setDraftPage} />
+        </TabsContent>
         <TabsContent value="review" className="mt-4">
           <NeedsReview query={review} />
           <Pager total={review.data?.total ?? 0} page={reviewPage} onChange={setReviewPage} />
@@ -69,6 +83,81 @@ function Pager({ total, page, onChange }: { total: number; page: number; onChang
     <span>{page > pages ? "Daftar berubah" : `${page} / ${pages}`}</span>
     <Button variant="outline" disabled={page >= pages} onClick={() => onChange(page + 1)}>Berikutnya</Button>
   </nav>
+}
+
+function Drafts({ query }: { query: ReturnType<typeof useRawNotifications> }) {
+  if (query.isLoading) return <ListSkeleton />
+  if (query.isError) return <ErrorNote error={query.error} />
+  if (!query.data?.items.length)
+    return (
+      <EmptyState
+        icon={CheckCircleIcon}
+        title="Tidak ada yang perlu diisi"
+        description="Notifikasi transaksi tanpa nominal (mis. BTN) akan muncul di sini."
+      />
+    )
+  return (
+    <ul className="flex flex-col gap-3">
+      {query.data.items.map((raw) => (
+        <li key={raw.id}>
+          <DraftCard raw={raw} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function DraftCard({ raw }: { raw: RawNotification }) {
+  const [amount, setAmount] = React.useState("")
+  const complete = useCompleteDraft()
+  const dismiss = useDismissDraft()
+  const value = parseRupiahInput(amount)
+  const busy = complete.isPending || dismiss.isPending
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        <p className="text-xs text-muted-foreground">
+          {raw.package_name} · {formatDateTime(raw.posted_at)}
+        </p>
+        <p className="font-medium">{raw.title}</p>
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            // Kartu hilang saat daftar di-refresh sehingga callback mutate() tak terpanggil; pakai promise.
+            if (value)
+              complete.mutateAsync({ id: raw.id, amount: value }).then(() => toast.success(`${formatRupiah(value)} tersimpan`), () => {})
+          }}
+        >
+          <div className="relative w-44">
+            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground">Rp</span>
+            <Input
+              aria-label="Nominal"
+              inputMode="numeric"
+              autoComplete="off"
+              enterKeyHint="done"
+              placeholder="0"
+              value={amount}
+              onChange={(e) => setAmount(formatRupiahInput(e.target.value))}
+              className="money pl-10"
+            />
+          </div>
+          <Button type="submit" disabled={!value || busy}>
+            <CheckIcon data-icon="inline-start" /> Simpan
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => dismiss.mutateAsync(raw.id).then(() => toast.success("Draf dibuang"), () => {})}
+          >
+            <TrashIcon data-icon="inline-start" /> Bukan transaksi
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  )
 }
 
 function NeedsReview({ query }: { query: ReturnType<typeof useTransactions> }) {

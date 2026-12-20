@@ -30,7 +30,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { useNeedsReviewCount } from "@/lib/queries"
+import { useNeedsAmountCount, useNeedsReviewCount } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 
 const NAV = [
@@ -64,7 +64,9 @@ function ReviewBadge({ className }: { className?: string }) {
   // Cache query ini juga diisi data awal dari server oleh halaman Beranda. Badge baru ditampilkan
   // setelah hidrasi agar markup server & client identik (mencegah hydration mismatch / React #418).
   const hydrated = useHydrated()
-  const { data: count } = useNeedsReviewCount()
+  const { data: review } = useNeedsReviewCount()
+  const { data: drafts } = useNeedsAmountCount()
+  const count = (review ?? 0) + (drafts ?? 0)
   if (!hydrated || !count) return null
   return (
     <span
@@ -72,7 +74,7 @@ function ReviewBadge({ className }: { className?: string }) {
         "money inline-flex min-w-5 items-center justify-center rounded-full bg-expense px-1.5 text-[11px] leading-5 font-semibold text-white",
         className
       )}
-      aria-label={`${count} transaksi perlu review`}
+      aria-label={`${count} item perlu review`}
     >
       {count > 99 ? "99+" : count}
     </span>

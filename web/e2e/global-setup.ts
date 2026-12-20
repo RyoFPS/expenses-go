@@ -12,6 +12,7 @@ export default async function globalSetup() {
   const bca = await api.post<Ref>("/accounts", { name: "BCA", type: "bank", package_name: BCA_PKG, opening_balance: 2_500_000 })
   const gopay = await api.post<Ref>("/accounts", { name: "GoPay", type: "ewallet", opening_balance: 150_000 })
   const tunai = await api.post<Ref>("/accounts", { name: "Tunai", type: "cash", opening_balance: 300_000 })
+  await api.post("/accounts", { name: "BTN", type: "bank", package_name: "id.co.btn.mobilebanking.android" })
 
   const cat: Record<string, Ref> = {}
   for (const [name, type] of [

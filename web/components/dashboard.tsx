@@ -190,7 +190,7 @@ export function Dashboard({ initial }: { initial?: DashboardInitial }) {
       {!!reviewCount.data && (
         <Link
           prefetch={false}
-          href="/review"
+          href="/review?tab=review"
           className="flex items-center gap-3 rounded-2xl border border-expense/30 bg-expense/8 px-4 py-3 text-sm"
         >
           <WarningIcon
