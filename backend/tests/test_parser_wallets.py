@@ -93,7 +93,7 @@ def test_observed_jago_payment() -> None:
     assert (result.type, result.amount, result.merchant) == ("expense", 1565, "Toko Contoh, Service")
     assert parser.parse("Payday is Here!! Ready to Treat Yourself? 🛍️✨", "") is None
     with pytest.raises(ParseError):
-        parser.parse("Jago", "Format pembayaran yang belum dikenal")
+        parser.parse("Jago", "Format pembayaran Rp1.000 yang belum dikenal")
 
 
 async def test_jago_reparse_matches_existing_dana_income(db_sessionmaker) -> None:
@@ -371,3 +371,15 @@ async def test_jago_same_amount_moves_to_different_pockets_both_recorded(db_sess
         txs = (await session.scalars(select(Transaction))).all()
         names = {a.id: a.name for a in (await session.scalars(select(Account))).all()}
         assert sorted(names[tx.to_account_id] for tx in txs) == ["Jago Dana Darurat", "Jago GoPay Simpanan"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "You've created a new Pocket called Dana Darurat. Click here to see how to add money to Jago.",
+        "Your Pocket has been linked to GoPay. Need help? Contact Tanya Jago at 1500 746.",
+        "We want to make sure that you're aware of this activity. If it's not you, contact Tanya Jago at 1500 746 immediately.",
+    ],
+)
+def test_jago_notice_without_amount_is_ignored(text) -> None:
+    assert JagoParser().parse("Jago", text) is None

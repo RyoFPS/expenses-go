@@ -118,6 +118,8 @@ class JagoParser:
         tx_type = "expense"
         if match is None:
             match, tx_type = _JAGO_RECEIVED.fullmatch(body), "income"
+        if match is None and "rp" not in body.casefold():
+            return None  # info akun/pocket/keamanan, bukan transaksi
         if match is None:
             raise ParseError("format pembayaran Jago belum dikenali")
         amount = parse_amount(match.group("amount"))
